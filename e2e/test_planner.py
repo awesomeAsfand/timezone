@@ -4,6 +4,7 @@ city settings, saved state, small screens, accessibility and the time-data fallb
 import json
 import re
 from datetime import datetime, timedelta
+from urllib.parse import quote
 from zoneinfo import ZoneInfo
 
 import pytest
@@ -78,6 +79,27 @@ def test_add_a_time_zone_by_abbreviation(page, errors):
     page.locator("#pl-sug [role=option]", has_text="Los Angeles").click()
     expect_rows(page, ["London", "PST", "Los Angeles"])
     assert errors == []
+
+
+def test_nst_row_at_a_fixed_half_hour_offset(page, errors):
+    open_planner(page, "london")
+    page.fill("#pl-addq", "NST")
+    option = page.locator("#pl-sug [role=option]").first
+    expect(option).to_contain_text("Newfoundland Standard Time, always UTC−3:30")
+    option.click()
+    expect_rows(page, ["London", "NST"])
+    # London is UTC+0 in winter and UTC+1 in summer.
+    expect(page.locator("#pl-grid .nm").nth(1)).to_contain_text(re.compile(r"−(3|4):30h"))
+    assert errors == []
+
+
+def test_api_requests_carry_the_data_version(page):
+    urls = []
+    page.on("request", lambda r: urls.append(r.url) if "/api/" in r.url else None)
+    open_planner(page, "london,karachi")
+    version = page.locator('meta[name="data-version"]').get_attribute("content")
+    assert version and urls
+    assert all(u.endswith(f"&v={quote(version, safe='')}") for u in urls), urls
 
 
 def test_date_box_opens_a_calendar_and_stays_visible_in_dark_mode(page):

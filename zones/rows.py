@@ -3,8 +3,8 @@
 A standard or daylight abbreviation is a fixed offset by definition: PST is UTC−8 all year,
 even in July when Los Angeles is on PDT. Its row uses an IANA zone that never changes from
 that offset: Etc/GMT+8 for whole hours (the Etc names have the sign reversed), otherwise a
-real zone that keeps the offset all year (Asia/Kolkata for IST). An offset no zone keeps
-steadily (Newfoundland's −3:30) gets no row; its city still appears in search.
+real zone that keeps the offset all year (Asia/Kolkata for IST), or else a plain fixed
+offset, "UTC-03:30" for Newfoundland's NST (timemath.fixed_offset).
 A generic abbreviation (ET, PT) follows its zone through clock changes.
 
 Row slugs start with "tz-": tz-pst, tz-et, and for meanings that share an abbreviation
@@ -31,8 +31,10 @@ def _steady(tz: str, offset: int, start: datetime) -> bool:
     )
 
 
-def fixed_zone(offset: int, preferred: str = "", start: datetime | None = None) -> str | None:
-    """An IANA zone that stays at this offset (minutes east of UTC) for the next two years."""
+def fixed_zone(offset: int, preferred: str = "", start: datetime | None = None) -> str:
+    """A zone that stays at this offset (minutes east of UTC): Etc/GMT±N for whole hours, a
+    real zone that keeps the offset for the next two years, or else a plain fixed offset
+    written UTC±hh:mm (see timemath.fixed_offset)."""
     if offset % 60 == 0:
         hours = -offset // 60
         return "Etc/GMT" if hours == 0 else f"Etc/GMT{hours:+d}"
@@ -42,7 +44,7 @@ def fixed_zone(offset: int, preferred: str = "", start: datetime | None = None) 
     for tz in sorted(timemath.zone_names()):
         if "/" in tz and not tz.startswith("Etc/") and _steady(tz, offset, start):
             return tz
-    return None
+    return f"UTC{timemath.format_offset(offset)}"
 
 
 def row_slug(m: ZoneAbbreviation) -> str:
@@ -85,8 +87,7 @@ def zone_rows() -> dict[str, dict]:
         meanings = meanings.exclude(is_primary=False, is_shared=False)
         for m in meanings.order_by("slug", "utc_offset_minutes"):
             tz = m.zone if m.kind == "generic" else fixed_zone(m.utc_offset_minutes, m.zone)
-            if tz:
-                rows[row_slug(m)] = _payload(m, tz)
+            rows[row_slug(m)] = _payload(m, tz)
         cache.set(key, rows, 24 * 3600)
     return rows
 

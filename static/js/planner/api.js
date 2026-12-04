@@ -3,7 +3,14 @@
 
 const TIMEOUT_MS = 6000;
 
+// The data version the page was built with (search results, tables, tzdata, release). It
+// goes into every request so the browser never reuses a response from before a data change
+// or a deploy, while still caching repeats within one version.
+const version = document.querySelector('meta[name="data-version"]')?.content || "";
+const withVersion = (url) => (version ? `${url}&v=${encodeURIComponent(version)}` : url);
+
 async function getJson(url) {
+  url = withVersion(url);
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
   try {

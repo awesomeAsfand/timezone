@@ -50,6 +50,9 @@ const intlFormats = new Map();
 
 /** UTC offset in minutes from the browser's own rules. */
 export function browserOffset(tz, t) {
+  // A plain fixed offset ("UTC-03:30", NST): no rules to look up.
+  const fixed = /^UTC([+-])(\d\d):(\d\d)$/.exec(tz);
+  if (fixed) return (fixed[1] === "-" ? -1 : 1) * (+fixed[2] * 60 + +fixed[3]);
   let f = intlFormats.get(tz);
   if (!f) {
     f = new Intl.DateTimeFormat("en-US", {

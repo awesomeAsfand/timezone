@@ -6,6 +6,7 @@ import pytest
 
 from pages import share
 from places.search import abbreviation_hits, cities_by_slug
+from zones import timemath
 from zones.rows import fixed_zone, zone_rows
 
 pytestmark = pytest.mark.django_db
@@ -20,11 +21,25 @@ WINTER = datetime(2026, 12, 4, tzinfo=UTC)
         (180, "Asia/Riyadh", "Etc/GMT-3"),
         (330, "Asia/Kolkata", "Asia/Kolkata"),
         (570, "Australia/Adelaide", "Australia/Darwin"),  # Adelaide changes clocks
-        (-210, "America/St_Johns", None),  # no zone stays at −3:30 all year
+        (-210, "America/St_Johns", "UTC-03:30"),  # no IANA zone stays at −3:30 all year
     ],
 )
 def test_fixed_zone(offset, preferred, zone):
     assert fixed_zone(offset, preferred, WINTER) == zone
+
+
+def test_fixed_offsets_work_like_zones():
+    assert timemath.offset_minutes("UTC-03:30", WINTER) == -210
+    assert timemath.transitions_between("UTC-03:30", WINTER, WINTER.replace(year=2028)) == []
+    assert timemath.is_known("UTC+05:45") and not timemath.is_known("UTC+05:10")
+    assert not timemath.is_known("UTC+15:00") and not timemath.is_known("Mars/Base")
+
+
+def test_nst_is_a_row_at_a_plain_fixed_offset(client):
+    row = zone_rows()["tz-nst"]
+    assert (row["name"], row["timezone"]) == ("NST", "UTC-03:30")
+    data = client.get("/api/zones/?tz=UTC-03:30&from=2026-12-01&to=2026-12-03").json()
+    assert data["zones"]["UTC-03:30"] == {"offset": -210, "transitions": []}
 
 
 def test_search_offers_the_zone_first_then_its_city():

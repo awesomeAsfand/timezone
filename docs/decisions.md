@@ -279,8 +279,9 @@ Every package and the reason it is here.
   part of the year". A standard or daylight abbreviation is a fixed offset by definition,
   so its row never changes: whole hours use IANA's `Etc/GMT±N` zones (sign reversed:
   `Etc/GMT+8` is UTC−8); other offsets use a real zone that keeps the offset all year
-  (IST → Asia/Kolkata, ACST → Australia/Darwin). Newfoundland's NST (−3:30) has no such
-  zone, so it offers only its city. ET, CT, MT and PT follow their zone through clock
+  (IST → Asia/Kolkata, ACST → Australia/Darwin). An offset no IANA zone keeps all year
+  (Newfoundland's NST, −3:30) uses a plain fixed offset written `UTC-03:30`, which
+  `timemath` and the planner accept as a zone with no clock changes. ET, CT, MT and PT follow their zone through clock
   changes. Shared meanings get one row each: "AST (Atlantic)", "AST (Arabia)". Only the
   primary or shared meaning of an abbreviation is offered (IST is India; Israel and Ireland
   are found by name). Row slugs start with `tz-` (`#london,tz-pst`) and work in slot links
@@ -291,3 +292,7 @@ Every package and the reason it is here.
 - **The date box keeps a light colour scheme** in dark mode: it is white, and in dark mode
   the browser drew its calendar button white too, so the button was invisible. A click
   anywhere in the box now opens the calendar.
+- **API requests carry the data version** (`&v=` from a `data-version` meta tag: the
+  search version, release and tzdata version). Browsers keep API answers for an hour; without
+  the version, a visitor who searched "GMT" before the zone rows existed kept getting the old
+  answer from their browser cache.

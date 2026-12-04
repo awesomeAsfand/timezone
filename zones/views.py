@@ -38,7 +38,7 @@ def zone_data(request):
         return _bad("Give one or more zones: ?tz=Asia/Karachi,Europe/London")
     if len(names) > MAX_ZONES:
         return _bad(f"At most {MAX_ZONES} zones per request.")
-    unknown = [n for n in names if n not in timemath.zone_names()]
+    unknown = [n for n in names if not timemath.is_known(n)]
     if unknown:
         return _bad(f"Unknown time zone: {unknown[0][:64]}")
     try:

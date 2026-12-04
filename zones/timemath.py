@@ -10,17 +10,44 @@ Rules for local times that do not map to exactly one instant (clock-change days)
 These match JavaScript's Temporal "compatible" disambiguation, which the planner uses.
 """
 
+import re
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
+from datetime import timezone as dt_timezone
 from functools import lru_cache
 from zoneinfo import ZoneInfo
 
 SCAN_STEP = timedelta(hours=1)
 
 
+# A fixed offset no IANA zone keeps all year ("UTC-03:30", Newfoundland Standard Time):
+# used for planner rows of abbreviations like NST. Whole hours use IANA's Etc/GMT zones.
+FIXED_RE = re.compile(r"^UTC([+-])(\d{2}):(\d{2})$")
+
+
+def fixed_offset(name: str) -> int | None:
+    """'UTC-03:30' -> -210; None for anything else, or an offset no place uses."""
+    match = FIXED_RE.match(name)
+    if not match:
+        return None
+    sign, hours, minutes = match.groups()
+    total = int(hours) * 60 + int(minutes)
+    if int(minutes) % 15 or total > 14 * 60:
+        return None
+    return -total if sign == "-" else total
+
+
 @lru_cache(maxsize=2048)
-def zone(name: str) -> ZoneInfo:
+def zone(name: str) -> ZoneInfo | dt_timezone:
+    minutes = fixed_offset(name)
+    if minutes is not None:
+        return dt_timezone(timedelta(minutes=minutes), name)
     return ZoneInfo(name)
+
+
+def is_known(name: str) -> bool:
+    """An IANA zone name, or a fixed offset written as UTC±hh:mm."""
+    return name in zone_names() or fixed_offset(name) is not None
 
 
 def _require_aware(instant: datetime) -> datetime:
