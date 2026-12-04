@@ -1,0 +1,7 @@
+<section aria-labelledby="qa-h" class="mt-10">
+  <h2 id="qa-h" class="text-2xl font-bold">Questions and answers</h2>
+  {% for item in qa %}
+  <h3 class="mt-5 text-lg font-semibold">{{ item.question }}</h3>
+  <p class="mt-1">{{ item.answer }}</p>
+  {% endfor %}
+</section>

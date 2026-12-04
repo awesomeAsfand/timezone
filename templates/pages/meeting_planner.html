@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% load static %}
+{% block head %}<link rel="modulepreload" href="{% static 'js/planner/main.js' %}">{% endblock %}
+
+{% block main %}
+<main id="main">
+  {% include "planner/_planner.html" with planner_title="Meeting planner" %}
+  <div class="mx-auto max-w-6xl px-4 py-8">
+    <section aria-labelledby="use-h" class="max-w-3xl">
+      <h2 id="use-h" class="text-2xl font-bold">How to use the planner</h2>
+      <ol class="mt-3 list-decimal space-y-1 pl-6">
+        <li>Add up to 12 cities or time zones. The first city is your home city.</li>
+        <li>Each row shows that city's hours: work hours, the evening, night and weekend days are shaded differently.</li>
+        <li>Drag across the hours, or use the arrow keys, to pick a slot. The panel shows the slot in every city.</li>
+        <li>Open a city's settings to change its work hours or weekend days.</li>
+        <li>The address of this page keeps your cities, so you can copy it to share the same list.</li>
+      </ol>
+      <p class="mt-3">Weekends follow each country's rules, including Friday–Saturday weekends. Clock changes in the coming weeks are listed under the grid. <a class="underline" href="/how-it-works/">How the times are worked out</a>.</p>
+    </section>
+    {% include "pages/_updated.html" %}
+  </div>
+</main>
+{% endblock %}
+
+{% block scripts %}<script type="module" src="{% static 'js/planner/main.js' %}"></script>{% endblock %}

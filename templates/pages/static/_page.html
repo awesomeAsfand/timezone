@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block content %}
+{% include "pages/_crumbs.html" %}
+<article class="prose-page max-w-3xl">
+  <h1 class="text-3xl font-bold sm:text-4xl">{% block h1 %}{% endblock %}</h1>
+  {% include "pages/_updated.html" %}
+  {% block body %}{% endblock %}
+</article>
+{% endblock %}

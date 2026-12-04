@@ -60,6 +60,7 @@ Settings come from `.env.example`. To change one locally, copy it to `.env` and 
 | `make load-tables` | `docker compose run --rm web python manage.py load_tables` | Reload the tables in `data/` after editing one |
 | `make check-search` | `docker compose run --rm web python manage.py check_search` | After a full import: check that 37 known searches rank the right city first |
 | `make e2e` | `docker compose --profile e2e run --rm --build e2e pytest e2e -p no:cacheprovider` | Browser tests in a headless Chromium (the first run builds the image, a few minutes) |
+| `make og-images` | `docker compose --profile e2e run --rm --no-deps e2e python scripts/og_images.py` | Redraw the social preview images in `static/og/` |
 
 To wipe the local database and start fresh: `docker compose down -v`, then `make up`.
 
@@ -85,13 +86,18 @@ deploy checks, a vulnerability audit, the browser tests, and a production image 
 config/            settings (base, local, test, production), URLs, WSGI
   env.py           reads settings from environment variables
 accounts/          the custom user model (staff only at launch)
-core/              health check, home and planner pages, rate limiting
+core/              health check, rate limiting
+pages/             every public page: city, pair, zone-pair and static pages, sitemaps,
+                   robots.txt, llms.txt, publishing waves (Page model), page cache
 places/            countries, regions, cities, weekends, importers, city search API
 zones/             time maths (timemath.py), zone abbreviations, /api/zones/
 data/              reviewed data tables (CSV) and the 150-city sample
 templates/         Django templates
 assets/css/        Tailwind source; built into static/css/site.css
 static/js/planner/ the meeting planner (plain ES modules, no build step)
+static/js/clock.js live clocks on city and pair pages
+static/og/         social preview images, one per page type (make og-images)
+scripts/           one-off tools (og_images.py)
 static/            static files (built CSS is not committed)
 tests/             pytest tests; tests/fixtures/time_cases.json is shared with the planner
 e2e/               browser tests (Playwright): planner, accessibility, the shared fixture in JS
@@ -132,7 +138,8 @@ full import; the cases are in `tests/fixtures/search_cases.json`.
 
 ## The meeting planner
 
-`/meeting-planner/` (and, for now, the home page) shows the planner. Its code is in
+`/meeting-planner/` and the home page show the planner; each city-pair page embeds it with
+its two cities (that copy does not save its list or change the address). Its code is in
 `static/js/planner/`, its HTML in `templates/planner/_planner.html`, its styles in
 `assets/css/site.css` under `.pl`. The city list lives in the address
 (`/meeting-planner/#karachi,london,new-york`) and in the browser's local storage, with the
@@ -150,6 +157,49 @@ The planner trusts `/api/zones/` over the browser's own rules, and says under th
 which it used. **Testing a change:** `make test` for the Python side, then `make e2e`, which
 also runs the planner's JavaScript against `tests/fixtures/time_cases.json`. After editing
 the planner, look at it in light and dark mode and at phone width.
+
+## Pages and publishing
+
+| Page | Address | Built from |
+| --- | --- | --- |
+| Home, planner | `/`, `/meeting-planner/` | the planner, plus links to wave-1 pages |
+| City | `/time/london/` | the top cities in `data/top_cities.csv` |
+| City pair | `/london-to-new-york/` | every ordered pair of the 100 pair cities |
+| Zone pair | `/pst-to-ist/` | `data/abbreviation_pairs.csv` |
+| Static | `/about/`, `/how-it-works/`, `/contact/`, `/privacy/`, `/terms/` | templates in `templates/pages/static/` |
+
+Every page has a row in the `Page` table. A page is public only when it is published;
+otherwise it is 404 (staff see a preview), and it is left out of links, sitemaps and
+`/llms.txt`.
+
+```sh
+docker compose run --rm web python manage.py sync_pages                 # create rows for new data (load_tables runs it)
+docker compose run --rm web python manage.py release_wave --dry-run     # list the next wave
+docker compose run --rm web python manage.py release_wave               # publish it
+docker compose run --rm web python manage.py release_wave --size 100    # a smaller wave
+```
+
+The first release publishes wave 1 (`data/wave1.csv`). Each later one publishes the next
+`WAVE_SIZE` pages (150) by priority. **Release a new wave only when at least 70% of published
+pages show as indexed in Search Console**, about two weeks after the last; log every wave in
+[docs/indexing-log.md](docs/indexing-log.md). With `INDEXNOW_KEY` set and a real
+`SITE_DOMAIN`, `release_wave` tells IndexNow (Bing and others) about the new pages; generate a
+key once with `python -c "import secrets; print(secrets.token_hex(16))"`.
+
+| Address | What it is |
+| --- | --- |
+| `/sitemap.xml` | Sitemap index: one file per page type (`/sitemaps/cities-1.xml`, ...), 50,000 URLs at most per file, published pages only |
+| `/robots.txt` | Generated. AI training crawlers are refused when `ROBOTS_ALLOW_AI_TRAINING=false` |
+| `/llms.txt` | A plain summary of the site and its live pages for AI tools |
+| `/search/?q=` | City search without JavaScript (noindex); the 404 page uses it |
+
+Pages are cached in Redis until their facts next change (a clock change, local midnight, or
+24 hours). Publishing, `load_tables` and a tzdata update clear the cache automatically. To
+check an unpublished page, log in to the admin as staff and open its address.
+
+Settings for this part (in `.env`): `SITE_NAME`, `SITE_DOMAIN` (both `example.com` until a
+brand is chosen), `SITE_OWNER` (named on the About page), `CONTACT_EMAIL` (Contact page; empty
+shows "coming soon"), `WAVE_SIZE`, `ROBOTS_ALLOW_AI_TRAINING`, `INDEXNOW_KEY`.
 
 ## Deploy *(coming in Phase 6)*
 

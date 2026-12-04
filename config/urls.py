@@ -6,5 +6,5 @@ urlpatterns = [
     path(settings.ADMIN_URL, admin.site.urls),
     path("", include("places.urls")),
     path("", include("zones.urls")),
-    path("", include("core.urls")),
+    path("", include("pages.urls")),
 ]

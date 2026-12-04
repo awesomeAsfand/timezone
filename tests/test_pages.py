@@ -1,31 +1,223 @@
+"""Every page type: status, title, canonical, robots, one H1, the answer sentence and Q&A in
+the server's HTML, no current time baked in, and nothing unpublished reachable or linked."""
+
 import json
+import re
+from datetime import UTC, datetime
 
 import pytest
+from django.core.cache import cache
+from django.test import override_settings
+
+from pages import views
+from pages.models import Page
 
 pytestmark = pytest.mark.django_db
 
+PAGES = {
+    "/": "World clock, time zone converter and meeting planner",
+    "/meeting-planner/": "Meeting planner: find a time across time zones",
+    "/time/london/": "Time in London, United Kingdom",
+    "/london-to-new-york/": "London to New York City time",
+    "/pst-to-ist/": "PST to IST",
+    "/about/": "About this site",
+    "/how-it-works/": "How it works",
+    "/contact/": "Contact",
+    "/privacy/": "Privacy",
+    "/terms/": "Terms of use",
+}
 
-def test_home_renders(client):
-    response = client.get("/")
 
-    assert response.status_code == 200
+def html_of(client, url):
+    response = client.get(url)
+    assert response.status_code == 200, url
+    return response.content.decode()
+
+
+def head(html, pattern):
+    match = re.search(pattern, html)
+    return match.group(1) if match else None
+
+
+def unpublished(kind):
+    return Page.objects.filter(kind=kind, published=False).order_by("priority").first()
+
+
+@pytest.mark.parametrize("url,title", PAGES.items())
+def test_page_types_render_with_title_canonical_and_robots(client, url, title):
+    html = html_of(client, url)
+
+    assert head(html, r"<title>(.*?)</title>").startswith(title)
+    assert head(html, r'<link rel="canonical" href="([^"]+)"') == f"https://example.com{url}"
+    assert head(html, r'<meta name="robots" content="([^"]+)"') == "index, follow"
+    assert len(re.findall(r"<h1[\s>]", html)) == 1
+    assert head(html, r'<meta name="description" content="([^"]+)"')
+    assert head(html, r'<meta property="og:image" content="([^"]+)"').endswith(".png")
+    assert "Updated <time datetime=" in html
+    types = [json.loads(m)["@type"] for m in re.findall(r'ld\+json">(.*?)</script>', html)]
+    assert "BreadcrumbList" in types and "WebPage" in types
+    assert ("Organization" in types) == (url == "/")
+
+
+@pytest.mark.parametrize(
+    "url,answer",
+    [
+        ("/time/london/", "London is on Greenwich Mean Time (GMT, UTC+0) now."),
+        ("/london-to-new-york/", "London is 5 hours ahead of New York City now;"),
+        ("/pst-to-ist/", "PST (Pacific Standard Time, UTC−8) is 13 hours 30 minutes behind IST"),
+    ],
+)
+def test_answer_sentence_and_questions_are_in_the_server_html(client, monkeypatch, url, answer):
+    monkeypatch.setattr(views, "now", lambda: datetime(2026, 12, 4, 12, tzinfo=UTC))
+    html = html_of(client, url)
+
+    after_h1 = html.split("</h1>", 1)[1]
+    first_paragraph = re.search(r"<p[^>]*>(.*?)</p>", after_h1, re.S).group(1)
+    assert answer in first_paragraph
+    questions = re.findall(r"<h3[^>]*>(.*?)</h3>", html.split('id="qa-h"')[1])
+    assert 4 <= len(questions) <= 6
+    faq = [
+        json.loads(m)
+        for m in re.findall(r'ld\+json">(.*?)</script>', html)
+        if json.loads(m)["@type"] == "FAQPage"
+    ][0]
+    assert [q["name"] for q in faq["mainEntity"]] == [q.replace("&#x27;", "'") for q in questions]
+
+
+@pytest.mark.parametrize("url", ["/time/london/", "/london-to-new-york/", "/pst-to-ist/", "/"])
+def test_no_current_time_is_baked_into_the_html(client, monkeypatch, url):
+    """The same page rendered seven minutes apart, on the same day, is the same HTML: the
+    clocks are drawn by JavaScript from the offsets in the page."""
+    pages = []
+    for minute in (0, 7):
+        cache.clear()
+        t = datetime(2026, 12, 4, 10, minute, tzinfo=UTC)
+        monkeypatch.setattr(views, "now", lambda t=t: t)
+        pages.append(html_of(client, url))
+    assert pages[0] == pages[1]
+    assert "10:07" not in pages[1] and "10:00 am" not in pages[0].split("<main")[1][:400]
+
+
+def test_unpublished_pages_are_404_and_linked_from_nowhere(client):
+    hidden = [unpublished(kind) for kind in (Page.CITY, Page.CITY_PAIR, Page.ZONE_PAIR)]
+    hidden = [p for p in hidden if p]
+    assert hidden
+    for page in hidden:
+        assert client.get(page.path).status_code == 404
+
+    everywhere = "".join(
+        html_of(client, url) for url in [*PAGES, "/sitemap.xml", "/llms.txt", "/search/?q=lon"]
+    )
+    everywhere += "".join(
+        html_of(client, f"/sitemaps/{name}-1.xml") for name in views.SITEMAP_TYPES
+    )
+    for page in hidden:
+        assert f'href="{page.path}"' not in everywhere
+        assert f"https://example.com{page.path}" not in everywhere
+
+
+def test_staff_can_preview_an_unpublished_page_but_it_is_noindex(client, django_user_model):
+    page = unpublished(Page.CITY_PAIR)
+    staff = django_user_model.objects.create_user("editor", password="x", is_staff=True)
+    client.force_login(staff)
+
+    html = html_of(client, page.path)
+    assert "Preview: this page is not published" in html
+    assert head(html, r'<meta name="robots" content="([^"]+)"') == "noindex, follow"
+
+
+def test_a_static_page_not_built_yet_is_404(client):
+    assert Page.objects.filter(kind=Page.STATIC, key="widget", published=True).exists()
+    assert client.get("/widget/").status_code == 404
+
+
+def test_sitemaps_list_published_pages_only_split_by_type(client):
+    index = html_of(client, "/sitemap.xml")
+    files = re.findall(r"<loc>(.*?)</loc>", index)
+    assert files == [f"https://example.com/sitemaps/{name}-1.xml" for name in views.SITEMAP_TYPES]
+    assert len(re.findall(r"<lastmod>\d{4}-\d{2}-\d{2}</lastmod>", index)) == len(files)
+
+    for name, kind in views.SITEMAP_TYPES.items():
+        xml = html_of(client, f"/sitemaps/{name}-1.xml")
+        urls = re.findall(r"<loc>https://example.com(.*?)</loc>", xml)
+        live = set(Page.objects.live().filter(kind=kind).values_list("path", flat=True))
+        assert set(urls) == live, name
+        assert len(urls) == len(live)
+    assert client.get("/sitemaps/cities-2.xml").status_code == 404
+    assert client.get("/sitemaps/nothing-1.xml").status_code == 404
+
+
+@pytest.mark.parametrize("allow", [True, False])
+def test_robots_txt_follows_the_setting(client, allow):
+    with override_settings(ROBOTS_ALLOW_AI_TRAINING=allow):
+        text = client.get("/robots.txt").content.decode()
+
+    assert "User-agent: *\nDisallow: /api/\nDisallow: /ics/\nAllow: /" in text
+    assert "Sitemap: https://example.com/sitemap.xml" in text
+    assert ("User-agent: GPTBot" in text) is not allow
+    assert ("User-agent: ClaudeBot" in text) is not allow
+
+
+def test_llms_txt_lists_live_pages(client):
+    text = html_of(client, "/llms.txt")
+
+    assert text.startswith("# example.com\n")
+    assert "- [Time in London, United Kingdom](https://example.com/time/london/)" in text
+    assert "- [PST to IST](https://example.com/pst-to-ist/)" in text
+    assert "&amp;" not in text and "&#x27;" not in text
+
+
+def test_search_page_is_noindex_and_links_live_pages(client):
+    response = client.get("/search/", {"q": "london"})
+
+    assert response["X-Robots-Tag"] == "noindex"
     html = response.content.decode()
-    assert '<html lang="en">' in html
-    assert "GeoNames" in html  # attribution required by the CC BY 4.0 licence
+    assert 'content="noindex, follow"' in html
+    assert 'href="/time/london/"' in html
+
+
+def test_404_page_offers_city_search(client):
+    response = client.get("/no-such-page/")
+
+    assert response.status_code == 404
+    html = response.content.decode()
+    assert 'action="/search/"' in html
+    assert '<meta name="robots" content="noindex">' in html
+
+
+def test_pair_page_planner_starts_with_its_two_cities(client):
+    html = html_of(client, "/london-to-new-york/")
+
+    preload = json.loads(
+        html.split('id="planner-preload" type="application/json">')[1].split("</script>")[0]
+    )
+    assert preload == ["london", "new-york"]
+    assert 'data-embedded="true"' in html
+    assert 'href="/meeting-planner/#london,new-york"' in html
+    assert len(re.findall(r"<h1[\s>]", html)) == 1
 
 
 @pytest.mark.parametrize("url", ["/", "/meeting-planner/"])
 def test_planner_pages_render_without_javascript(client, url):
-    response = client.get(url)
+    html = html_of(client, url)
 
-    assert response.status_code == 200
-    html = response.content.decode()
     # Headings and explanations are in the server's HTML; JavaScript fills in the figures.
     for text in ["Selected slot", "Best times", "Clock changes ahead", 'role="grid"']:
         assert text in html
     assert 'type="module"' in html and "js/planner/main.js" in html
+    assert "GeoNames" in html  # attribution required by the CC BY 4.0 licence
     seed = json.loads(
         html.split('id="planner-seed" type="application/json">')[1].split("</script>")[0]
     )
     assert {"london", "new-york", "dubai"} <= {c["slug"] for c in seed}
     assert all("weekend" in c for c in seed)
+
+
+def test_a_new_release_does_not_serve_the_old_cache(client, settings):
+    settings.RELEASE = "one"
+    first = html_of(client, "/about/")
+    Page.objects.filter(key="about").update(published_at=datetime(2027, 1, 2, tzinfo=UTC))
+    assert html_of(client, "/about/") == first  # cached (update() sends no signal)
+
+    settings.RELEASE = "two"
+    assert "2 January 2027" in html_of(client, "/about/")

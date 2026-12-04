@@ -1,0 +1,78 @@
+"""City, pair and static pages in a real browser: live clocks, the embedded planner,
+accessibility and phone layout."""
+
+import json
+import re
+
+import pytest
+from axe_playwright_python.sync_playwright import Axe
+from playwright.sync_api import expect
+
+PAGES = [
+    "/time/london/",
+    "/london-to-new-york/",
+    "/pst-to-ist/",
+    "/how-it-works/",
+    "/about/",
+    "/search/?q=lon",
+    "/no-such-page/",
+]
+CLOCK = re.compile(r"^\d{1,2}:\d{2}:\d{2} [ap]m, \w+day \d{1,2} \w+$")
+
+
+def test_city_page_clock_shows_the_city_time(page, errors):
+    page.goto("/time/karachi/")
+    clock = page.locator("[data-clock]").first
+    expect(clock).to_have_text(CLOCK)
+    # Karachi is UTC+5 all year: the clock must match the browser's UTC time plus 5 hours.
+    hour = page.evaluate("() => (new Date().getUTCHours() + 5) % 24")
+    shown = clock.inner_text()
+    h12 = int(shown.split(":")[0])
+    assert h12 % 12 == hour % 12
+    assert ("pm" in shown) == (hour >= 12)
+    assert errors == []
+
+
+def test_pair_page_planner_leaves_the_saved_list_alone(page, errors):
+    page.goto("/meeting-planner/#tokyo,dubai")
+    expect(page.locator("#planner")).to_have_attribute("data-ready", "true")
+
+    page.goto("/london-to-new-york/")
+    expect(page.locator("#planner")).to_have_attribute("data-ready", "true")
+    expect(page.locator("#pl-grid .nm")).to_have_count(2)
+    expect(page.locator("[data-clock]")).to_have_count(2)
+    assert page.evaluate("() => location.hash") == ""
+    saved = json.loads(page.evaluate("() => localStorage.getItem('planner.v1')"))
+    assert saved["list"] == ["tokyo", "dubai"]
+    expect(page.locator("#pl-open")).to_have_attribute("href", "/meeting-planner/#london,new-york")
+    assert errors == []
+
+
+@pytest.mark.parametrize("scheme", ["light", "dark"])
+@pytest.mark.parametrize("url", PAGES)
+def test_accessibility_scan(page, url, scheme):
+    page.emulate_media(color_scheme=scheme)
+    page.goto(url)
+    if page.locator("#planner").count():
+        expect(page.locator("#planner")).to_have_attribute("data-ready", "true")
+
+    results = Axe().run(page)
+
+    assert results.violations_count == 0, json.dumps(
+        [
+            {"id": v["id"], "nodes": [n["target"] for n in v["nodes"]][:5]}
+            for v in results.response["violations"]
+        ],
+        indent=1,
+    )
+
+
+@pytest.mark.parametrize("url", PAGES)
+def test_no_horizontal_overflow_on_a_phone(page, url):
+    page.set_viewport_size({"width": 375, "height": 800})
+    page.goto(url)
+    if page.locator("#planner").count():
+        expect(page.locator("#planner")).to_have_attribute("data-ready", "true")
+
+    wide = page.evaluate("() => document.documentElement.scrollWidth")
+    assert wide <= 375

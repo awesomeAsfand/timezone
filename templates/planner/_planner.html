@@ -1,16 +1,17 @@
 {% comment %}
-The meeting planner, ported from reference/overlap-prototype.html. Every heading and
+planner_heading="h2" when the page has its own h1 (pair pages). The meeting planner, ported from reference/overlap-prototype.html. Every heading and
 explanation is here in the HTML; static/js/planner/main.js draws the grid and fills the panels.
-Context: planner_seed, planner_defaults, planner_preload (core.views.planner_context), and
+Context: planner_seed, planner_defaults, planner_preload (pages.planner.planner_context), and
 optionally planner_title and planner_intro.
 {% endcomment %}
-<div class="pl" id="planner">
+<div class="pl" id="planner"{% if planner_preload %} data-embedded="true"{% endif %}>
   <section class="band top" aria-labelledby="pl-h1">
     <div class="wrap">
       <div class="hd">
         <div>
-          <h1 id="pl-h1">{{ planner_title|default:"Meeting planner" }}</h1>
+          {% if planner_heading == "h2" %}<h2 id="pl-h1" class="pl-h1">{{ planner_title }}</h2>{% else %}<h1 id="pl-h1">{{ planner_title|default:"Meeting planner" }}</h1>{% endif %}
           <p>{{ planner_intro|default:"Compare the time in several cities at once and find the hours when everyone is at work. Drag across the hours to pick a slot, or type a time like “3pm Dubai tomorrow”." }}</p>
+          {% if planner_preload %}<p><a id="pl-open" class="plink" href="/meeting-planner/#{{ planner_preload|join:',' }}">Open in the full meeting planner</a> to add more cities.</p>{% endif %}
         </div>
         <div class="seg" role="group" aria-label="Clock format">
           <button type="button" id="pl-f12" aria-pressed="true">am/pm</button><button type="button" id="pl-f24" aria-pressed="false">24h</button>
@@ -93,7 +94,7 @@ optionally planner_title and planner_intro.
 
   <section class="band foot">
     <div class="wrap sub">
-      <p>Your list is kept in this browser and in the page address, so a copied link opens the same cities. Weekend days follow each country’s usual weekend; change any city’s days and hours from its name.</p>
+      <p>{% if planner_preload %}Cities you add here are not kept; open the full meeting planner to keep a list.{% else %}Your list is kept in this browser and in the page address, so a copied link opens the same cities.{% endif %} Weekend days follow each country’s usual weekend; change any city’s days and hours from its name.</p>
       <p id="pl-src"></p>
     </div>
   </section>

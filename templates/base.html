@@ -1,33 +1,75 @@
-{% load static %}<!DOCTYPE html>
+{% load static pages_tags %}<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  {% if seo %}
+  <title>{{ seo.full_title }}</title>
+  <meta name="description" content="{{ seo.description }}">
+  <link rel="canonical" href="{{ seo.canonical }}">
+  <meta name="robots" content="{{ seo.robots }}">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="{{ SITE_NAME }}">
+  <meta property="og:title" content="{{ seo.title }}">
+  <meta property="og:description" content="{{ seo.description }}">
+  <meta property="og:url" content="{{ seo.canonical }}">
+  <meta property="og:image" content="{{ seo.image_url }}">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  {% for item in seo.json_ld %}<script type="application/ld+json">{{ item|ld_json }}</script>
+  {% endfor %}
+  {% else %}
   <title>{% block title %}{{ SITE_NAME }}{% endblock %}</title>
+  {% endif %}
   {% block meta %}{% endblock %}
   <meta name="color-scheme" content="light dark">
   <link rel="stylesheet" href="{% static 'css/site.css' %}">
   {% block head %}{% endblock %}
 </head>
 <body class="min-h-screen bg-white text-slate-900 antialiased dark:bg-slate-950 dark:text-slate-100">
-  <a href="#main" class="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:rounded focus:bg-white focus:px-3 focus:py-2 dark:focus:bg-slate-900">Skip to content</a>
+  <a href="#main" class="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50 focus:rounded focus:bg-white focus:px-3 focus:py-2 dark:focus:bg-slate-900">Skip to content</a>
 
   <header class="border-b border-slate-200 dark:border-slate-800">
-    <nav class="mx-auto flex max-w-5xl items-center justify-between px-4 py-3" aria-label="Main">
-      <a href="/" class="text-lg font-semibold">{{ SITE_NAME }}</a>
+    <nav class="mx-auto flex max-w-6xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-2" aria-label="Main">
+      <a href="/" class="py-2 text-lg font-semibold">{{ SITE_NAME }}</a>
+      <ul class="flex flex-wrap gap-x-5 text-sm">
+        <li><a class="inline-block py-3 hover:underline" href="/meeting-planner/">Meeting planner</a></li>
+        <li><a class="inline-block py-3 hover:underline" href="/how-it-works/">How it works</a></li>
+        <li><a class="inline-block py-3 hover:underline" href="/about/">About</a></li>
+      </ul>
+      <form action="/search/" method="get" role="search" aria-label="Site" class="ml-auto flex gap-2">
+        <label for="site-q" class="sr-only">Find a city</label>
+        <input id="site-q" name="q" type="search" placeholder="Find a city" class="h-11 w-44 rounded-lg border border-slate-300 bg-white px-3 text-base text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
+        <button class="h-11 rounded-lg border border-slate-300 px-3 text-sm dark:border-slate-700">Search</button>
+      </form>
     </nav>
   </header>
 
+  {% if preview %}
+  <p class="bg-amber-200 px-4 py-2 text-center text-sm text-amber-950">Preview: this page is not published. Only staff can see it; Google cannot.</p>
+  {% endif %}
+
   {% block main %}
-  <main id="main" class="mx-auto max-w-5xl px-4 py-8">
-    {% block content %}{% endblock %}
+  <main id="main">
+    <div class="mx-auto max-w-6xl px-4 py-8">
+      {% block content %}{% endblock %}
+    </div>
+    {% block wide %}{% endblock %}
   </main>
   {% endblock %}
 
-  <footer class="border-t border-slate-200 text-sm text-slate-600 dark:border-slate-800 dark:text-slate-400">
-    <div class="mx-auto max-w-5xl px-4 py-6">
+  <footer class="mt-12 border-t border-slate-200 text-sm text-slate-700 dark:border-slate-800 dark:text-slate-300">
+    <div class="mx-auto max-w-6xl space-y-3 px-4 py-6">
+      <ul class="flex flex-wrap gap-x-5">
+        <li><a class="inline-block py-2 underline" href="/how-it-works/">How it works</a></li>
+        <li><a class="inline-block py-2 underline" href="/about/">About</a></li>
+        <li><a class="inline-block py-2 underline" href="/contact/">Contact</a></li>
+        <li><a class="inline-block py-2 underline" href="/privacy/">Privacy</a></li>
+        <li><a class="inline-block py-2 underline" href="/terms/">Terms</a></li>
+      </ul>
       {% block footer %}
-      <p>City data from <a class="underline" href="https://www.geonames.org/">GeoNames</a>, licensed under <a class="underline" href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p>
+      <p>City data from <a class="underline" href="https://www.geonames.org/">GeoNames</a>, licensed under <a class="underline" href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Time zone rules from the <a class="underline" href="https://www.iana.org/time-zones">IANA time zone database</a>.</p>
       {% endblock %}
     </div>
   </footer>

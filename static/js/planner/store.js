@@ -54,3 +54,14 @@ export function save(st) {
     // Private browsing or storage full: the address still holds the list.
   }
 }
+
+/** Embedded planners (city-pair pages) keep only the clock format, not their city list. */
+export function saveFormat(fmt) {
+  try {
+    const saved = JSON.parse(localStorage.getItem(KEY) || "{}") || {};
+    saved.fmt = fmt;
+    localStorage.setItem(KEY, JSON.stringify(saved));
+  } catch {
+    // Nothing to keep.
+  }
+}

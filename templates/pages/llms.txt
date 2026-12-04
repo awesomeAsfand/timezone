@@ -1,0 +1,26 @@
+{% autoescape off %}# {{ SITE_NAME }}
+
+> A world clock, time zone converter and meeting planner. It shows the time in any city, the difference between two cities or two time zone abbreviations, each city's weekend days (including Friday–Saturday weekends) and its next clock change. Times come from the IANA time zone database {{ tzdata }}; cities from GeoNames (CC BY 4.0).
+
+Notes for reading these pages:
+
+- Every page answers its question in one sentence under its heading and shows the date it was last updated.
+- A time in a skipped hour (clocks going forward) moves forward by the length of the change; a time in a repeated hour (clocks going back) means the first one.
+- Abbreviations with more than one meaning, such as IST or AST, say on the page which meaning they use and list the others.
+
+## Main pages
+
+{% for label, url in static %}- [{{ label }}]({{ url }})
+{% endfor %}{% if cities %}
+## Time in cities
+
+{% for label, url in cities %}- [{{ label }}]({{ url }})
+{% endfor %}{% endif %}{% if city_pairs %}
+## Time differences between cities
+
+{% for label, url in city_pairs %}- [{{ label }}]({{ url }})
+{% endfor %}{% endif %}{% if zone_pairs %}
+## Time zone converters
+
+{% for label, url in zone_pairs %}- [{{ label }}]({{ url }})
+{% endfor %}{% endif %}{% endautoescape %}

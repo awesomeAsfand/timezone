@@ -6,12 +6,12 @@ RUN := $(COMPOSE) run --rm web
 RUN_NODEPS := $(COMPOSE) run --rm --no-deps web
 
 .PHONY: help up down build logs migrate makemigrations superuser shell bash dbshell \
-        import-data import-sample load-tables check-search test e2e lint format audit
+        import-data import-sample load-tables check-search test e2e og-images lint format audit
 
 help:
 	@echo "make up | down | build | logs | migrate | makemigrations | superuser"
 	@echo "make import-data | import-sample | load-tables | check-search"
-	@echo "make shell | bash | dbshell | test | e2e | lint | format | audit"
+	@echo "make shell | bash | dbshell | test | e2e | og-images | lint | format | audit"
 
 up:
 	$(COMPOSE) up -d --build --wait
@@ -58,6 +58,9 @@ test:
 
 e2e:
 	$(COMPOSE) --profile e2e run --rm --build e2e pytest e2e -p no:cacheprovider
+
+og-images:
+	$(COMPOSE) --profile e2e run --rm --no-deps e2e python scripts/og_images.py
 
 lint:
 	$(RUN_NODEPS) ruff check .

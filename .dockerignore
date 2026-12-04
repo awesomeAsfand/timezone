@@ -10,5 +10,8 @@ staticfiles
 static/css/site.css
 reference
 docs
+!docs/data-log.md
 *.md
 !README.md
+!docs/data-log.md
+.shots

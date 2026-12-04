@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block content %}
+<h1 class="text-3xl font-bold">Find a city</h1>
+<form action="/search/" method="get" role="search" aria-label="Cities" class="mt-4 flex max-w-xl gap-2">
+  <label for="search-q" class="sr-only">City name</label>
+  <input id="search-q" name="q" type="search" value="{{ q }}" class="h-11 flex-1 rounded-lg border border-slate-300 bg-white px-3 text-base text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
+  <button class="h-11 rounded-lg border border-slate-300 px-4 dark:border-slate-700">Search</button>
+</form>
+{% if q %}
+<h2 class="mt-8 text-xl font-bold">{% if results %}Cities matching “{{ q }}”{% else %}No city matches “{{ q }}”{% endif %}</h2>
+{% if results %}
+<ul class="mt-3 space-y-1">
+  {% for r in results %}
+  <li>{% if r.page %}<a class="inline-block py-1 underline" href="{{ r.page }}">Time in {{ r.name }}</a>{% else %}<a class="inline-block py-1 underline" href="/meeting-planner/#{{ r.slug }}">{{ r.name }} in the meeting planner</a>{% endif %}
+    <span class="text-sm text-slate-600 dark:text-slate-400">{% if r.via %}{{ r.via }} · {% endif %}{% if r.region %}{{ r.region }}, {% endif %}{{ r.country }}</span></li>
+  {% endfor %}
+</ul>
+{% else %}
+<p class="mt-2">Try the English name, or a larger city nearby.</p>
+{% endif %}
+{% endif %}
+{% endblock %}

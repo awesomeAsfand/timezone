@@ -5,13 +5,14 @@
 import { fetchZones, lookupCities, searchCities } from "./api.js";
 import { parseTyped, targetDate } from "./parse.js";
 import { DEFAULT_HOURS, bestWindows, betterDay, computeDay, daySummary, status } from "./plan.js";
-import { MAX_CITIES, hashFor, load, save, slugsFromHash } from "./store.js";
+import { MAX_CITIES, hashFor, load, save, saveFormat, slugsFromHash } from "./store.js";
 import {
   DAY, H, MIN, MON, WD, addDays, clock, covers, dateLabel, dayMs, diffLabel, hm, isoWeekday,
   loadZones, nextChange, offset, pad, parts, sameDay, timeAt, toInstant, today,
 } from "./time.js";
 
 const root = document.getElementById("planner");
+const embedded = root?.dataset.embedded === "true";
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch]);
 const json = (id) => {
@@ -68,6 +69,13 @@ function place(c) {
 }
 
 function remember() {
+  if (embedded) {
+    // A city-pair page: its two cities are the page's subject, not the visitor's list.
+    saveFormat(st.fmt);
+    const link = $("pl-open");
+    if (link) link.href = "/meeting-planner/" + hashFor(st.list);
+    return;
+  }
   save(st);
   const h = hashFor(st.list);
   if (location.hash !== h) history.replaceState(null, "", h);
@@ -776,7 +784,7 @@ async function start() {
   st.cfg = saved.cfg;
   for (const [k, c] of Object.entries(saved.cities)) if (!st.cities[k]) st.cities[k] = c;
 
-  const fromHash = slugsFromHash(location.hash);
+  const fromHash = embedded ? [] : slugsFromHash(location.hash);
   let list = fromHash.length ? fromHash : preload.length ? preload : saved.list;
   // Look up every city not in the page's seed: it refreshes details kept from a past visit.
   const stale = list.filter((s) => !(json("planner-seed") || []).some((c) => c.slug === s));
@@ -804,7 +812,7 @@ async function start() {
   root.dataset.ready = "true";
   requestAnimationFrame(scrollToSel);
 
-  addEventListener("hashchange", async () => {
+  if (!embedded) addEventListener("hashchange", async () => {
     const k = slugsFromHash(location.hash);
     if (!k.length || k.join(",") === st.list.join(",")) return;
     await resolve(k);

@@ -4,7 +4,7 @@ from pathlib import Path
 
 import dj_database_url
 
-from config.env import env, env_int, env_list
+from config.env import env, env_bool, env_int, env_list
 
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
 
@@ -15,6 +15,10 @@ ALLOWED_HOSTS = env_list("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1")
 # The public domain (bare domain, no www), used in canonical links, sitemaps and embeds.
 SITE_DOMAIN = env("SITE_DOMAIN", "example.com")
 SITE_NAME = env("SITE_NAME", "example.com")
+# The person named on the About page, and the address on the Contact page (empty: the page
+# says the address is coming; fill it in before launch).
+SITE_OWNER = env("SITE_OWNER", "Asfand")
+CONTACT_EMAIL = env("CONTACT_EMAIL", "")
 
 INSTALLED_APPS = [
     "django.contrib.admin",
@@ -23,11 +27,13 @@ INSTALLED_APPS = [
     "django.contrib.sessions",
     "django.contrib.messages",
     "django.contrib.staticfiles",
+    "django.contrib.humanize",
     "django.contrib.postgres",
     "accounts",
     "core",
     "places",
     "zones",
+    "pages",
 ]
 
 MIDDLEWARE = [
@@ -113,6 +119,19 @@ GA4_MEASUREMENT_ID = env("GA4_MEASUREMENT_ID", "")
 # (Caddy passes Cloudflare's CF-Connecting-IP). Empty: use the connection's address.
 CLIENT_IP_HEADER = env("CLIENT_IP_HEADER", "")
 SEARCH_RATE_LIMIT_PER_MINUTE = env_int("SEARCH_RATE_LIMIT_PER_MINUTE", 120)
+
+# Staged release to Google: pages published per wave after wave 1 (data/wave1.csv).
+WAVE_SIZE = env_int("WAVE_SIZE", 150)
+# robots.txt: AI training crawlers (GPTBot, ClaudeBot, Google-Extended, CCBot). Asfand chose
+# to allow them (Phase 0). Search and answer crawlers are always allowed.
+ROBOTS_ALLOW_AI_TRAINING = env_bool("ROBOTS_ALLOW_AI_TRAINING", True)
+# IndexNow (Bing and others): a key of 8-128 letters, digits or dashes. Empty: no pings.
+INDEXNOW_KEY = env("INDEXNOW_KEY", "")
+# Whole-page cache (pages/cache.py). RELEASE is part of every cache key, so a deploy that
+# changes templates never serves pages cached by the previous one; the deploy sets it to
+# the image's git commit (Phase 6).
+PAGE_CACHE = env_bool("PAGE_CACHE", True)
+RELEASE = env("RELEASE", "dev")
 
 # The data tables Asfand reviews (see docs/data-sources.md).
 DATA_DIR = BASE_DIR / "data"

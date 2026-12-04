@@ -1,0 +1,46 @@
+{% extends "pages/static/_page.html" %}
+{% load humanize %}
+{% block h1 %}How it works{% endblock %}
+{% block body %}
+<p class="mt-4 text-lg">Every time on this site is worked out from the IANA time zone database, version {{ tzdata }}. City names come from GeoNames, and weekend days from a table checked country by country.</p>
+
+<h2 class="mt-8 text-2xl font-bold">Sources</h2>
+<div class="mt-3 overflow-x-auto">
+<table class="w-full border-collapse text-left">
+  <caption class="sr-only">Data sources and how often each is updated</caption>
+  <thead><tr class="border-b border-slate-300 dark:border-slate-700"><th scope="col" class="py-2 pr-4">Data</th><th scope="col" class="py-2 pr-4">Source</th><th scope="col" class="py-2">Updated</th></tr></thead>
+  <tbody>
+    <tr class="border-b border-slate-200 dark:border-slate-800"><th scope="row" class="py-2 pr-4 font-normal">Time zones, offsets and clock changes</th><td class="py-2 pr-4"><a class="underline" href="https://www.iana.org/time-zones">IANA time zone database</a> {{ tzdata }}</td><td class="py-2">After each new IANA release (checked weekly)</td></tr>
+    <tr class="border-b border-slate-200 dark:border-slate-800"><th scope="row" class="py-2 pr-4 font-normal">Cities ({{ cities|intcomma }}), regions and countries</th><td class="py-2 pr-4"><a class="underline" href="https://www.geonames.org/">GeoNames</a>, CC BY 4.0</td><td class="py-2">When reloaded; each reload is in the log below</td></tr>
+    <tr class="border-b border-slate-200 dark:border-slate-800"><th scope="row" class="py-2 pr-4 font-normal">Weekend days</th><td class="py-2 pr-4">A source cited for each country checked; Saturday–Sunday otherwise</td><td class="py-2">Reviewed every quarter</td></tr>
+    <tr><th scope="row" class="py-2 pr-4 font-normal">Sunrise and sunset</th><td class="py-2 pr-4">Calculated from each city's coordinates</td><td class="py-2">Every day</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h2 class="mt-8 text-2xl font-bold">Weekends</h2>
+<p class="mt-2">The weekend table has a rule for {{ rules.countries }} countries and {{ rules.regions }} regions that differ from their country. {{ rules.verified }} rules are checked against a cited source and {{ rules.default }} use the Saturday–Sunday default without an individual check{% if rules.review %}; {{ rules.review }} are marked for review because the rule is uncertain or changed recently{% endif %}.</p>
+
+<h2 class="mt-8 text-2xl font-bold">Ambiguous times</h2>
+<p class="mt-2">When clocks go forward, an hour is skipped: a time inside it, such as 2:30 am, is moved forward by the length of the change. When clocks go back, an hour happens twice: a time inside it means the first one, before the change.</p>
+
+<h2 class="mt-8 text-2xl font-bold">Time zone abbreviations</h2>
+<p class="mt-2">Some abbreviations mean more than one zone: IST is India, Ireland or Israel Standard Time. Each converter page says which meaning it uses and lists the others. Where two meanings are equally common, such as AST, the page converts both.</p>
+
+<h2 class="mt-8 text-2xl font-bold">Data log</h2>
+{% if log %}
+<div class="mt-3 overflow-x-auto">
+<table class="w-full border-collapse text-left text-sm">
+  <caption class="sr-only">Every data check and update, newest first</caption>
+  <thead><tr class="border-b border-slate-300 dark:border-slate-700"><th scope="col" class="py-2 pr-4">Date</th><th scope="col" class="py-2 pr-4">Data</th><th scope="col" class="py-2 pr-4">What was checked or changed</th><th scope="col" class="py-2">By</th></tr></thead>
+  <tbody>
+    {% for date, dataset, change, by in log %}
+    <tr class="border-b border-slate-200 align-top dark:border-slate-800"><td class="whitespace-nowrap py-2 pr-4">{{ date }}</td><td class="py-2 pr-4">{{ dataset }}</td><td class="py-2 pr-4">{{ change }}</td><td class="py-2">{{ by }}</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+</div>
+{% else %}
+<p class="mt-2">No entries yet.</p>
+{% endif %}
+{% endblock %}

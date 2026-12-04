@@ -1,0 +1,18 @@
+{% extends "pages/static/_page.html" %}
+{% block h1 %}Privacy{% endblock %}
+{% block body %}
+<p class="mt-4 text-lg">This site does not ask for your name or email, has no accounts, and does not sell or share data.</p>
+
+<h2 class="mt-8 text-2xl font-bold">What is kept in your browser</h2>
+<p class="mt-2">The meeting planner keeps your list of cities, your clock format (am/pm or 24-hour) and any work hours or weekend days you changed in your browser's local storage, under the name <code>planner.v1</code>. It never leaves your device. Clear it by clearing this site's data in your browser.</p>
+<p class="mt-2">The planner also puts your city list in the page address (after the <code>#</code>) so a copied link opens the same cities. That part of an address is not sent to the server.</p>
+
+<h2 class="mt-8 text-2xl font-bold">What the server receives</h2>
+<p class="mt-2">Like any website, the server receives each request: the page address, your IP address and your browser's user agent. When you search for a city, the text you type is sent to find matches. Requests are used to serve pages and to limit abuse, and server logs are not shared.</p>
+
+<h2 class="mt-8 text-2xl font-bold">Cookies and analytics</h2>
+<p class="mt-2">This site sets no cookies for visitors and runs no analytics. If that changes, this page will be updated first and you will be asked before any analytics cookie is set.</p>
+
+<h2 class="mt-8 text-2xl font-bold">Questions</h2>
+<p class="mt-2">See the <a class="underline" href="/contact/">contact page</a>.</p>
+{% endblock %}

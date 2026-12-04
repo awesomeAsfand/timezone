@@ -40,6 +40,8 @@ Every package and the reason it is here.
 - **gunicorn**: runs Django in production.
 - **whitenoise**: serves CSS and JavaScript from Django with long cache headers.
 - **tzdata**: pinned IANA time zone rules for `zoneinfo`, updated by Dependabot.
+- **astral**: sunrise and sunset on city pages, from each city's coordinates (the brief
+  names it; small, pure Python, no further dependencies).
 
 ### Development and CI (`requirements/dev.txt`)
 
@@ -138,7 +140,7 @@ Every package and the reason it is here.
   `/api/cities/lookup/`; an old zone name such as `Asia/Calcutta` falls back to a top city
   with the same offsets), then London, New York, Dubai, Singapore, Tokyo and Sydney, skipping
   repeats of a time zone, up to five rows. This default is a UI choice, easy to change in
-  `core/views.py`.
+  `pages/planner.py`.
 - **Weekend days come from the approved table** with every city the API returns, so the
   planner no longer has its own list. A city's own change (settings dialog) is kept in
   local storage. The dialog names the country's usual weekend.
@@ -165,3 +167,57 @@ Every package and the reason it is here.
 - **Browser tests run against one live server per session** on the test database with the
   150-city sample (pytest-django's own `live_server` empties the database after each test).
   The search rate limit is raised for the `e2e` service only.
+
+## Implementation choices (Phase 4: pages and SEO)
+
+- **One `Page` row per page** (`pages/models.py`): kind (static, city, city pair, zone pair),
+  path, `published`, `wave`, `published_at` and a priority. `sync_pages` (run by
+  `load_tables`) creates a row for every page the data allows and never unpublishes one.
+  Everything public goes through `Page.objects.live()`: views, links, sitemaps and
+  `llms.txt`, so an unpublished page is 404 and linked from nowhere. Staff see an
+  unpublished page with a "Preview" banner and `noindex`.
+- **Wave 1 is `data/wave1.csv` (148 pages).** Later waves take the next unpublished pages by
+  priority: 7 city pairs, 4 cities and 3 zone pairs at a time, each list in rank order, as in
+  wave 1. Default size `WAVE_SIZE=150`. `release_wave` pings IndexNow only when
+  `INDEXNOW_KEY` is set and `SITE_DOMAIN` is not `example.com`; the key file is served at
+  `/<key>.txt`. Google is not pinged (it retired its sitemap ping); the sitemap carries the
+  change.
+- **`/widget/` has a Page row and is in wave 1, but stays 404** until Phase 5 builds it:
+  a static page is live only when it is also in `pages/registry.py`.
+- **Caching.** Whole pages are cached in Redis until the first of: the next clock change in
+  any zone the page shows, local midnight in the page's "today" zone (sunrise, the
+  conversion table's date), or 24 hours. The key includes a pages version (bumped by any
+  `Page` change and by `load_tables`), the search version and the tzdata version, so a
+  release, a data load or a tzdata update shows at once. Cached HTML holds no current time:
+  live clocks (`static/js/clock.js`) are drawn from the offset and next change written in the
+  page. A test renders pages seven minutes apart and compares the HTML.
+- **"Updated" and `dateModified`** are the latest of: the data date (`facts.DATA_UPDATED`,
+  4 December 2026, the data review), the last clock change in a zone the page shows, and the
+  day the page was published. Sitemap `lastmod` uses the same date.
+- **Business hubs** for the overlap tables on city pages: New York, London, Dubai, Singapore,
+  Tokyo and Sydney (a city is not compared with itself; five are shown). Working hours are
+  9:00 to 17:00 on both sides, the planner's default.
+- **Titles carry the page's numbers**: "Time in Karachi, Pakistan: PKT (UTC+5), no daylight
+  saving", "London to New York City time: New York City is 5 hours behind", "PST to IST:
+  9:00 am PST is 10:30 pm IST". Each page answers in one sentence under the H1 and ends with
+  4 to 6 questions, repeated as FAQPage data. Zone pairs whose abbreviation has two equally
+  common meanings (AST) convert both and say so; others name the meaning used and list the
+  rest.
+- **robots.txt is generated** (`pages/views.py`). Search and answer crawlers (Googlebot,
+  Bingbot, OAI-SearchBot, ChatGPT-User, Claude-SearchBot, Claude-User, PerplexityBot,
+  Perplexity-User) are always allowed; training crawlers (GPTBot, ClaudeBot,
+  Google-Extended, CCBot) are allowed while `ROBOTS_ALLOW_AI_TRAINING=true` (Asfand's Phase 0
+  answer) and get `Disallow: /` when it is false. `/api/` and `/ics/` are disallowed for all.
+  Names checked against each vendor's crawler page on 5 December 2026.
+- **`/llms.txt`** (Asfand asked for it): a Markdown summary of the site, how to read its
+  pages, and every live page by type. Generated from the same `live()` list.
+- **Site name and domain are settings** (`SITE_NAME`, `SITE_DOMAIN`, placeholder
+  `example.com`) until Asfand chooses a brand. Preview images (`static/og/`, one per page
+  type, drawn by `make og-images`) carry no name, so they will not need redrawing.
+- **The privacy page describes the site as it is now**: local storage only, no cookies, no
+  analytics. Phase 5 adds GA4 and the consent banner and updates the page first.
+- **The pair pages embed the planner** with their two cities. It does not save its list or
+  change the address, so a visitor's own list on `/meeting-planner/` is kept; a link opens
+  the pair in the full planner.
+- **Search without JavaScript**: `/search/?q=` (noindex) links each match's city page if it
+  is live, otherwise the planner with that city. The 404 page offers the same search.

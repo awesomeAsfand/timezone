@@ -1,0 +1,9 @@
+<nav aria-label="Breadcrumb" class="mb-4 text-sm text-slate-600 dark:text-slate-400">
+  <ol class="flex flex-wrap gap-x-2">
+    <li><a class="underline" href="/">Home</a></li>
+    {% for name, path in seo.breadcrumbs %}
+    <li aria-hidden="true">›</li>
+    <li>{% if forloop.last %}<span aria-current="page">{{ name }}</span>{% else %}<a class="underline" href="{{ path }}">{{ name }}</a>{% endif %}</li>
+    {% endfor %}
+  </ol>
+</nav>

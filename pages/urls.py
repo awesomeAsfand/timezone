@@ -1,0 +1,28 @@
+from django.conf import settings
+from django.urls import path, re_path
+
+from . import views
+
+app_name = "pages"
+
+urlpatterns = [
+    path("", views.home, name="home"),
+    path("meeting-planner/", views.meeting_planner, name="meeting_planner"),
+    path("time/<slug:slug>/", views.city_page, name="city"),
+    path("about/", views.static_page, {"key": "about"}, name="about"),
+    path("how-it-works/", views.static_page, {"key": "how-it-works"}, name="how_it_works"),
+    path("contact/", views.static_page, {"key": "contact"}, name="contact"),
+    path("privacy/", views.static_page, {"key": "privacy"}, name="privacy"),
+    path("terms/", views.static_page, {"key": "terms"}, name="terms"),
+    path("search/", views.search, name="search"),
+    path("robots.txt", views.robots_txt, name="robots"),
+    path("llms.txt", views.llms_txt, name="llms"),
+    path("sitemap.xml", views.sitemap_index, name="sitemap_index"),
+    path("sitemaps/<slug:name>-<int:number>.xml", views.sitemap, name="sitemap"),
+    # /karachi-to-london/ and /pst-to-ist/. Slugs never contain "-to-", so the first one
+    # splits the pair. Keep this last: it matches any single path segment with "-to-".
+    re_path(r"^(?P<a>[a-z0-9-]+?)-to-(?P<b>[a-z0-9-]+)/$", views.pair_page, name="pair"),
+]
+
+if settings.INDEXNOW_KEY:
+    urlpatterns.insert(0, path(f"{settings.INDEXNOW_KEY}.txt", views.indexnow_key))

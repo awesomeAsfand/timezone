@@ -47,4 +47,8 @@ class Command(BaseCommand):
 
         self.stdout.write(f"Slugs assigned: {assign_slugs()}")
         bump_search_version()  # cached search results carry ranks, weekends and abbreviations
+        from pages.publishing import sync_pages
+
+        pages = sync_pages()
+        self.stdout.write(f"Pages: {pages.total} ({pages.created} new)")
         self.stdout.write(self.style.SUCCESS("Done."))

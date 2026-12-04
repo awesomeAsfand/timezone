@@ -17,7 +17,8 @@ select = ["E", "W", "F", "I", "B", "UP", "DJ", "SIM"]
 "e2e/test_time_fixture.py" = ["E501"]
 
 [tool.pytest.ini_options]
+# --ds wins over the DJANGO_SETTINGS_MODULE the web and e2e containers set for runserver.
 DJANGO_SETTINGS_MODULE = "config.settings.test"
 testpaths = ["tests"]
 python_files = ["test_*.py"]
-addopts = "-ra --strict-markers"
+addopts = "-ra --strict-markers --ds=config.settings.test"

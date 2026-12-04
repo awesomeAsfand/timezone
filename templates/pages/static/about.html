@@ -1,0 +1,17 @@
+{% extends "pages/static/_page.html" %}
+{% block h1 %}About {{ SITE_NAME }}{% endblock %}
+{% block body %}
+<p class="mt-4 text-lg">{{ SITE_NAME }} is a world clock, time zone converter and meeting planner, built and run by {{ SITE_OWNER }}.</p>
+
+<h2 class="mt-8 text-2xl font-bold">Why it exists</h2>
+<p class="mt-2">Most meeting planners assume every country rests on Saturday and Sunday. Many do not: much of the Middle East has a Friday–Saturday weekend, and a few countries differ again. This site shows each city's own weekend, its working hours and its next clock change, so a meeting time works for everyone in it.</p>
+
+<h2 class="mt-8 text-2xl font-bold">Where the times come from</h2>
+<p class="mt-2">Every time and clock change comes from the IANA time zone database, the same rules your phone and computer use. City names and locations come from GeoNames. Weekend days come from a table checked against official sources, country by country. <a class="underline" href="/how-it-works/">How it works</a> lists every source, how often each is updated, and a log of every change.</p>
+
+<h2 class="mt-8 text-2xl font-bold">Report a wrong time</h2>
+<p class="mt-2">If a time, a clock change or a weekend looks wrong, please say which page and what you expected. {% if CONTACT_EMAIL %}Email <a class="underline" href="mailto:{{ CONTACT_EMAIL }}">{{ CONTACT_EMAIL }}</a>.{% else %}See the <a class="underline" href="/contact/">contact page</a>.{% endif %} Corrections are checked against the source and logged on <a class="underline" href="/how-it-works/">How it works</a>.</p>
+
+<h2 class="mt-8 text-2xl font-bold">Credits</h2>
+<p class="mt-2">City data from <a class="underline" href="https://www.geonames.org/">GeoNames</a>, licensed under <a class="underline" href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Time zone rules from the <a class="underline" href="https://www.iana.org/time-zones">IANA time zone database</a>, which is in the public domain. Sunrise and sunset are calculated from each city's coordinates.</p>
+{% endblock %}
