@@ -1,0 +1,80 @@
+# Time zone abbreviations. One row per meaning; ambiguous abbreviations (IST, CST, BST, AST,
+# PST, GST, CDT) have one primary meaning (used on their pair pages) and the others appear in
+# a disambiguation block. kind: standard/daylight = a fixed offset that some zone uses for part
+# or all of the year; generic = follows the zone through clock changes (ET, PT); fixed = UTC.
+# The loader checks every offset against tzdata. Names follow common English usage; tzdata
+# itself prints numeric offsets (+04) for many of these zones. Needs review.
+abbr,name,kind,utc_offset,zone,primary,used_in,notes
+UTC,Coordinated Universal Time,fixed,+00:00,Etc/UTC,yes,Worldwide reference,
+GMT,Greenwich Mean Time,standard,+00:00,Europe/London,yes,"UK and Ireland in winter; Iceland and West Africa all year",
+BST,British Summer Time,daylight,+01:00,Europe/London,yes,UK in summer,
+BST,Bangladesh Standard Time,standard,+06:00,Asia/Dhaka,no,Bangladesh,
+IST,India Standard Time,standard,+05:30,Asia/Kolkata,yes,India and Sri Lanka,
+IST,Irish Standard Time,daylight,+01:00,Europe/Dublin,no,Ireland in summer,"Legally Ireland's standard time; it is the summer offset."
+IST,Israel Standard Time,standard,+02:00,Asia/Jerusalem,no,Israel in winter,
+IDT,Israel Daylight Time,daylight,+03:00,Asia/Jerusalem,yes,Israel in summer,
+WET,Western European Time,standard,+00:00,Europe/Lisbon,yes,"Portugal, Canary Islands in winter",
+WEST,Western European Summer Time,daylight,+01:00,Europe/Lisbon,yes,"Portugal, Canary Islands in summer",
+CET,Central European Time,standard,+01:00,Europe/Berlin,yes,Most of continental Europe in winter,
+CEST,Central European Summer Time,daylight,+02:00,Europe/Berlin,yes,Most of continental Europe in summer,
+EET,Eastern European Time,standard,+02:00,Europe/Athens,yes,"Greece, Finland, Romania, Ukraine in winter",
+EEST,Eastern European Summer Time,daylight,+03:00,Europe/Athens,yes,"Greece, Finland, Romania, Ukraine in summer",
+MSK,Moscow Standard Time,standard,+03:00,Europe/Moscow,yes,Moscow and western Russia,
+TRT,Turkey Time,standard,+03:00,Europe/Istanbul,yes,Turkey,
+AST,Atlantic Standard Time,standard,-04:00,America/Halifax,yes,"Atlantic Canada in winter; Puerto Rico and the eastern Caribbean all year","Primary meaning needs review: AST is also widely used for Arabia Standard Time."
+AST,Arabia Standard Time,standard,+03:00,Asia/Riyadh,no,"Saudi Arabia, Qatar, Kuwait, Bahrain, Iraq",
+ADT,Atlantic Daylight Time,daylight,-03:00,America/Halifax,yes,Atlantic Canada in summer,
+GST,Gulf Standard Time,standard,+04:00,Asia/Dubai,yes,"United Arab Emirates, Oman",
+GST,South Georgia Time,standard,-02:00,Atlantic/South_Georgia,no,South Georgia and the South Sandwich Islands,
+IRST,Iran Standard Time,standard,+03:30,Asia/Tehran,yes,Iran,Iran stopped daylight saving time in 2022.
+AFT,Afghanistan Time,standard,+04:30,Asia/Kabul,yes,Afghanistan,
+PKT,Pakistan Standard Time,standard,+05:00,Asia/Karachi,yes,Pakistan,
+NPT,Nepal Time,standard,+05:45,Asia/Kathmandu,yes,Nepal,
+MMT,Myanmar Time,standard,+06:30,Asia/Yangon,yes,Myanmar,
+ICT,Indochina Time,standard,+07:00,Asia/Bangkok,yes,"Thailand, Vietnam, Cambodia, Laos",
+WIB,Western Indonesia Time,standard,+07:00,Asia/Jakarta,yes,"Java, Sumatra",
+WITA,Central Indonesia Time,standard,+08:00,Asia/Makassar,yes,"Bali, Sulawesi",
+CST,Central Standard Time,standard,-06:00,America/Chicago,yes,Central US and Canada in winter; Mexico City all year,
+CST,China Standard Time,standard,+08:00,Asia/Shanghai,no,"China; Taiwan uses the same offset",
+CST,Cuba Standard Time,standard,-05:00,America/Havana,no,Cuba in winter,
+CDT,Central Daylight Time,daylight,-05:00,America/Chicago,yes,Central US and Canada in summer,
+CDT,Cuba Daylight Time,daylight,-04:00,America/Havana,no,Cuba in summer,
+SGT,Singapore Time,standard,+08:00,Asia/Singapore,yes,Singapore,
+MYT,Malaysia Time,standard,+08:00,Asia/Kuala_Lumpur,yes,Malaysia,
+HKT,Hong Kong Time,standard,+08:00,Asia/Hong_Kong,yes,Hong Kong,
+PHT,Philippine Time,standard,+08:00,Asia/Manila,yes,Philippines,"Also written PHST, or PST (Philippine Standard Time)."
+AWST,Australian Western Standard Time,standard,+08:00,Australia/Perth,yes,Western Australia,
+JST,Japan Standard Time,standard,+09:00,Asia/Tokyo,yes,Japan,
+KST,Korea Standard Time,standard,+09:00,Asia/Seoul,yes,South Korea,
+ACST,Australian Central Standard Time,standard,+09:30,Australia/Adelaide,yes,"South Australia in winter; Northern Territory all year",
+ACDT,Australian Central Daylight Time,daylight,+10:30,Australia/Adelaide,yes,South Australia in summer,
+AEST,Australian Eastern Standard Time,standard,+10:00,Australia/Sydney,yes,"New South Wales, Victoria, Tasmania, ACT in winter; Queensland all year",
+AEDT,Australian Eastern Daylight Time,daylight,+11:00,Australia/Sydney,yes,"New South Wales, Victoria, Tasmania, ACT in summer",
+NZST,New Zealand Standard Time,standard,+12:00,Pacific/Auckland,yes,New Zealand in winter,
+NZDT,New Zealand Daylight Time,daylight,+13:00,Pacific/Auckland,yes,New Zealand in summer,
+WAT,West Africa Time,standard,+01:00,Africa/Lagos,yes,"Nigeria, Angola, Cameroon, DR Congo (west)",
+CAT,Central Africa Time,standard,+02:00,Africa/Maputo,yes,"Mozambique, Zambia, Zimbabwe, Rwanda",
+SAST,South Africa Standard Time,standard,+02:00,Africa/Johannesburg,yes,"South Africa, Lesotho, Eswatini",
+EAT,East Africa Time,standard,+03:00,Africa/Nairobi,yes,"Kenya, Tanzania, Uganda, Ethiopia",
+BRT,Brasília Time,standard,-03:00,America/Sao_Paulo,yes,Most of Brazil,Brazil stopped daylight saving time in 2019.
+ART,Argentina Time,standard,-03:00,America/Argentina/Buenos_Aires,yes,Argentina,
+CLT,Chile Standard Time,standard,-04:00,America/Santiago,yes,Mainland Chile in winter,
+CLST,Chile Summer Time,daylight,-03:00,America/Santiago,yes,Mainland Chile in summer,
+COT,Colombia Time,standard,-05:00,America/Bogota,yes,Colombia,
+PET,Peru Time,standard,-05:00,America/Lima,yes,Peru,
+EST,Eastern Standard Time,standard,-05:00,America/New_York,yes,"Eastern US and Canada in winter; Panama, Jamaica and Cancún all year",
+EDT,Eastern Daylight Time,daylight,-04:00,America/New_York,yes,Eastern US and Canada in summer,
+ET,Eastern Time,generic,,America/New_York,yes,Eastern US and Canada,EST in winter and EDT in summer.
+CT,Central Time,generic,,America/Chicago,yes,Central US and Canada,CST in winter and CDT in summer.
+MST,Mountain Standard Time,standard,-07:00,America/Denver,yes,"Mountain US and Canada in winter; Arizona all year",
+MDT,Mountain Daylight Time,daylight,-06:00,America/Denver,yes,Mountain US and Canada in summer,
+MT,Mountain Time,generic,,America/Denver,yes,Mountain US and Canada,MST in winter and MDT in summer (Arizona stays on MST).
+PST,Pacific Standard Time,standard,-08:00,America/Los_Angeles,yes,Pacific US and Canada in winter,
+PST,Philippine Standard Time,standard,+08:00,Asia/Manila,no,Philippines,
+PDT,Pacific Daylight Time,daylight,-07:00,America/Los_Angeles,yes,Pacific US and Canada in summer,
+PT,Pacific Time,generic,,America/Los_Angeles,yes,Pacific US and Canada,PST in winter and PDT in summer.
+AKST,Alaska Standard Time,standard,-09:00,America/Anchorage,yes,Alaska in winter,
+AKDT,Alaska Daylight Time,daylight,-08:00,America/Anchorage,yes,Alaska in summer,
+HST,Hawaii-Aleutian Standard Time,standard,-10:00,Pacific/Honolulu,yes,Hawaii all year,
+NST,Newfoundland Standard Time,standard,-03:30,America/St_Johns,yes,Newfoundland in winter,
+NDT,Newfoundland Daylight Time,daylight,-02:30,America/St_Johns,yes,Newfoundland in summer,

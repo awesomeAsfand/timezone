@@ -1,0 +1,304 @@
+# Top cities: rows 1-300 get city pages; rows with a pair_rank (1-100) also get
+# city-pair pages. Built by hand around business corridors and time-zone coverage,
+# with GeoNames population as a tie-break. See docs/data-sources.md. Needs review.
+page_rank,pair_rank,geonameid,name,region,country_code,population,timezone,slug,short_code,reason
+1,1,2643743,London,England,GB,8961989,Europe/London,,,hub
+2,2,5128581,New York City,New York,US,8804190,America/New_York,new-york,,hub
+3,3,292223,Dubai,Dubai,AE,3790000,Asia/Dubai,,,hub
+4,4,5368361,Los Angeles,California,US,3820914,America/Los_Angeles,,,hub
+5,5,1850147,Tokyo,Tokyo,JP,9733276,Asia/Tokyo,,,hub
+6,6,2147714,Sydney,New South Wales,AU,5638830,Australia/Sydney,,,hub
+7,7,1174872,Karachi,Sindh,PK,11624219,Asia/Karachi,,,hub
+8,8,1275339,Mumbai,Maharashtra,IN,12691836,Asia/Kolkata,,,hub
+9,9,1273294,Delhi,Delhi,IN,11034555,Asia/Kolkata,,,hub
+10,10,1880252,Singapore,,SG,5638700,Asia/Singapore,,,hub
+11,11,2988507,Paris,Île-de-France,FR,2138551,Europe/Paris,,,hub
+12,12,4887398,Chicago,Illinois,US,2664452,America/Chicago,,,hub
+13,13,6167865,Toronto,Ontario,CA,2794356,America/Toronto,,,hub
+14,14,1819729,Hong Kong,,HK,7396076,Asia/Hong_Kong,,,hub
+15,15,2950159,Berlin,State of Berlin,DE,3426354,Europe/Berlin,,,hub
+16,16,108410,Riyadh,Riyadh Region,SA,4205961,Asia/Riyadh,,,hub
+17,17,1172451,Lahore,Punjab,PK,13004135,Asia/Karachi,,,hub
+18,18,5391959,San Francisco,California,US,827526,America/Los_Angeles,,,hub
+19,19,1277333,Bengaluru,Karnataka,IN,8495492,Asia/Kolkata,,,hub
+20,20,1701668,Manila,National Capital Region,PH,1600000,Asia/Manila,,,hub
+21,21,4699066,Houston,Texas,US,2314157,America/Chicago,,,hub
+22,22,4684888,Dallas,Texas,US,1326087,America/Chicago,,,hub
+23,23,5809844,Seattle,Washington,US,780995,America/Los_Angeles,,,hub
+24,24,2158177,Melbourne,Victoria,AU,5435590,Australia/Melbourne,,,hub
+25,25,1796236,Shanghai,Shanghai,CN,24874500,Asia/Shanghai,,,hub
+26,26,1816670,Beijing,Beijing,CN,18960744,Asia/Shanghai,,,hub
+27,27,1835848,Seoul,Seoul,KR,10349312,Asia/Seoul,,,hub
+28,28,745044,Istanbul,Istanbul,TR,15701602,Europe/Istanbul,,,hub
+29,29,524901,Moscow,Moscow,RU,10381222,Europe/Moscow,,,hub
+30,30,3117735,Madrid,Madrid,ES,3255944,Europe/Madrid,,,hub
+31,31,3169070,Rome,Lazio,IT,2318895,Europe/Rome,,,hub
+32,32,2759794,Amsterdam,North Holland,NL,741636,Europe/Amsterdam,,,hub
+33,33,290030,Doha,Baladiyat ad Dawhah,QA,344939,Asia/Qatar,,,hub
+34,34,292968,Abu Dhabi,Abu Dhabi,AE,1807000,Asia/Dubai,,,hub
+35,35,105343,Jeddah,Mecca Region,SA,4697000,Asia/Riyadh,,,hub
+36,36,1176615,Islamabad,Islamabad,PK,601600,Asia/Karachi,,,hub
+37,37,1185241,Dhaka,Dhaka Division,BD,10356500,Asia/Dhaka,,,hub
+38,38,1269843,Hyderabad,Telangana,IN,6993262,Asia/Kolkata,,,hub
+39,39,1264527,Chennai,Tamil Nadu,IN,4681087,Asia/Kolkata,,,hub
+40,40,1275004,Kolkata,West Bengal,IN,4631392,Asia/Kolkata,,,hub
+41,41,1259229,Pune,Maharashtra,IN,3124458,Asia/Kolkata,,,hub
+42,42,4930956,Boston,Massachusetts,US,653833,America/New_York,,,hub
+43,43,4140963,Washington,District of Columbia,US,689545,America/New_York,washington-dc,,hub
+44,44,4180439,Atlanta,Georgia,US,510823,America/New_York,,,hub
+45,45,4164138,Miami,Florida,US,487014,America/New_York,,,hub
+46,46,5419384,Denver,Colorado,US,729019,America/Denver,,,hub
+47,47,5308655,Phoenix,Arizona,US,1650070,America/Phoenix,,,zone: Arizona has no daylight saving
+48,48,4560349,Philadelphia,Pennsylvania,US,1573916,America/New_York,,,hub
+49,49,5506956,Las Vegas,Nevada,US,641903,America/Los_Angeles,,,hub
+50,50,4671654,Austin,Texas,US,974447,America/Chicago,,,hub
+51,51,5391811,San Diego,California,US,1404452,America/Los_Angeles,,,hub
+52,52,5856195,Honolulu,Hawaii,US,350964,Pacific/Honolulu,,,zone: Hawaii
+53,53,6173331,Vancouver,British Columbia,CA,662248,America/Vancouver,,,hub
+54,54,6077243,Montréal,Quebec,CA,1762949,America/Toronto,,,hub
+55,55,5913490,Calgary,Alberta,CA,1306784,America/Edmonton,,,"zone: Mountain time, Canada"
+56,56,3530597,Mexico City,Mexico City,MX,12294193,America/Mexico_City,,,hub
+57,57,3448439,São Paulo,São Paulo,BR,12400232,America/Sao_Paulo,,,hub
+58,58,3435910,Buenos Aires,Buenos Aires F.D.,AR,2891082,America/Argentina/Buenos_Aires,,,hub
+59,59,3688689,Bogotá,Bogota D.C.,CO,7674366,America/Bogota,,,hub
+60,60,3936456,Lima,Lima Province,PE,7737002,America/Lima,,,hub
+61,61,3871336,Santiago,Santiago Metropolitan,CL,4837295,America/Santiago,,,hub
+62,62,3451190,Rio de Janeiro,Rio de Janeiro,BR,6747815,America/Sao_Paulo,,,hub
+63,63,2643123,Manchester,England,GB,568996,Europe/London,,,hub
+64,64,2964574,Dublin,Leinster,IE,1024027,Europe/Dublin,,,hub
+65,65,2925533,Frankfurt am Main,Hesse,DE,650000,Europe/Berlin,frankfurt,,hub
+66,66,2867714,Munich,Bavaria,DE,1505005,Europe/Berlin,,,hub
+67,67,2657896,Zürich,Zurich,CH,415367,Europe/Zurich,,,hub
+68,68,3173435,Milan,Lombardy,IT,1371498,Europe/Rome,,,hub
+69,69,2800866,Brussels,Brussels Capital,BE,1019022,Europe/Brussels,,,hub
+70,70,2761369,Vienna,Vienna,AT,1691468,Europe/Vienna,,,hub
+71,71,2673730,Stockholm,Stockholm,SE,1515017,Europe/Stockholm,,,hub
+72,72,2618425,Copenhagen,Capital Region,DK,1153615,Europe/Copenhagen,,,hub
+73,73,2267057,Lisbon,Lisbon,PT,517802,Europe/Lisbon,,,hub
+74,74,756135,Warsaw,Mazovia,PL,1702139,Europe/Warsaw,,,hub
+75,75,264371,Athens,Attica,GR,664046,Europe/Athens,,,hub
+76,76,285787,Kuwait City,Al Asimah,KW,60064,Asia/Kuwait,,,hub
+77,77,290340,Manama,Manama,BH,147074,Asia/Bahrain,,,hub
+78,78,287286,Muscat,Muscat,OM,797000,Asia/Muscat,,,hub
+79,79,293397,Tel Aviv,Tel Aviv,IL,432892,Asia/Jerusalem,,,hub
+80,80,112931,Tehran,Tehran,IR,7153309,Asia/Tehran,,,zone: +3:30
+81,81,1283240,Kathmandu,Bagmati Province,NP,1442271,Asia/Kathmandu,,,zone: +5:45
+82,82,1248991,Colombo,Western Province,LK,648034,Asia/Colombo,,,hub
+83,83,1853909,Osaka,Osaka,JP,2753862,Asia/Tokyo,,,hub
+84,84,1795565,Shenzhen,Guangdong,CN,17494398,Asia/Shanghai,,,hub
+85,85,1668341,Taipei,Taiwan,TW,7871900,Asia/Taipei,,,hub
+86,86,1609350,Bangkok,Bangkok,TH,5104476,Asia/Bangkok,,,hub
+87,87,1735161,Kuala Lumpur,Kuala Lumpur,MY,1453975,Asia/Kuala_Lumpur,,,hub
+88,88,1642911,Jakarta,Jakarta,ID,8540121,Asia/Jakarta,,,hub
+89,89,1566083,Ho Chi Minh City,Ho Chi Minh City (HCMC),VN,14002598,Asia/Ho_Chi_Minh,,,hub
+90,90,1581130,Hanoi,Hanoi,VN,8053663,Asia/Bangkok,,,hub
+91,91,2174003,Brisbane,Queensland,AU,2780063,Australia/Brisbane,,,hub
+92,92,2063523,Perth,Western Australia,AU,2384371,Australia/Perth,,,hub
+93,93,2193733,Auckland,Auckland,NZ,1547200,Pacific/Auckland,,,hub
+94,94,360630,Cairo,Cairo,EG,9606916,Africa/Cairo,,,hub
+95,95,2332459,Lagos,Lagos,NG,15388000,Africa/Lagos,,,hub
+96,96,184745,Nairobi,Nairobi County,KE,4397073,Africa/Nairobi,,,hub
+97,97,993800,Johannesburg,Gauteng,ZA,9418183,Africa/Johannesburg,,,hub
+98,98,3369157,Cape Town,Western Cape,ZA,4772846,Africa/Johannesburg,,,hub
+99,99,2553604,Casablanca,Casablanca-Settat,MA,3665954,Africa/Casablanca,,,hub
+100,100,2306104,Accra,Greater Accra,GH,1963264,Africa/Accra,,,hub
+101,,2078025,Adelaide,South Australia,AU,1469163,Australia/Adelaide,,,zone: +9:30/+10:30
+102,,5392171,San Jose,California,US,997368,America/Los_Angeles,,,hub
+103,,5746545,Portland,Oregon,US,652503,America/Los_Angeles,,,hub
+104,,5780993,Salt Lake City,Utah,US,215548,America/Denver,,,zone: Mountain
+105,,5037649,Minneapolis,Minnesota,US,410939,America/Chicago,,,hub
+106,,4990729,Detroit,Michigan,US,645705,America/Detroit,,,hub
+107,,4644585,Nashville,Tennessee,US,689447,America/Chicago,,,hub
+108,,4460243,Charlotte,North Carolina,US,911311,America/New_York,,,hub
+109,,4167147,Orlando,Florida,US,334854,America/New_York,,,hub
+110,,4174757,Tampa,Florida,US,414547,America/New_York,,,hub
+111,,4407066,St. Louis,Missouri,US,279695,America/Chicago,,,hub
+112,,4393217,Kansas City,Missouri,US,475378,America/Chicago,,,hub
+113,,4259418,Indianapolis,Indiana,US,887642,America/Indiana/Indianapolis,,,hub
+114,,4509177,Columbus,Ohio,US,913175,America/New_York,,,hub
+115,,5150529,Cleveland,Ohio,US,365379,America/New_York,,,hub
+116,,5206379,Pittsburgh,Pennsylvania,US,304391,America/New_York,,,hub
+117,,4347778,Baltimore,Maryland,US,585708,America/New_York,,,hub
+118,,5389489,Sacramento,California,US,524943,America/Los_Angeles,,,hub
+119,,4726206,San Antonio,Texas,US,1526656,America/Chicago,,,population
+120,,4335045,New Orleans,Louisiana,US,362701,America/Chicago,,,hub
+121,,4487042,Raleigh,North Carolina,US,482295,America/New_York,,,hub
+122,,5879400,Anchorage,Alaska,US,289600,America/Anchorage,,,zone: Alaska
+123,,5454711,Albuquerque,New Mexico,US,564559,America/Denver,,,zone: Mountain
+124,,5318313,Tucson,Arizona,US,542629,America/Phoenix,,,zone: Arizona
+125,,4544349,Oklahoma City,Oklahoma,US,681054,America/Chicago,,,population
+126,,5263045,Milwaukee,Wisconsin,US,563531,America/Chicago,,,population
+127,,4508722,Cincinnati,Ohio,US,311097,America/New_York,,,population
+128,,4160021,Jacksonville,Florida,US,1009833,America/New_York,,,population
+129,,4691930,Fort Worth,Texas,US,1008106,America/Chicago,,,population
+130,,5520993,El Paso,Texas,US,678815,America/Denver,,,"zone: Mountain, Texas"
+131,,5586437,Boise,Idaho,US,235684,America/Boise,,,zone: Mountain
+132,,4299276,Louisville,Kentucky,US,624444,America/Kentucky/Louisville,,,population
+133,,4641239,Memphis,Tennessee,US,633104,America/Chicago,,,population
+134,,6094817,Ottawa,Ontario,CA,1017449,America/Toronto,,,capital
+135,,5946768,Edmonton,Alberta,CA,1010899,America/Edmonton,,,"zone: Mountain, Canada"
+136,,6183235,Winnipeg,Manitoba,CA,749607,America/Winnipeg,,,"zone: Central, Canada"
+137,,6325494,Québec,Quebec,CA,531902,America/Toronto,,,population
+138,,6324729,Halifax,Nova Scotia,CA,471559,America/Halifax,,,zone: Atlantic
+139,,6324733,St. John's,Newfoundland and Labrador,CA,110525,America/St_Johns,,,zone: Newfoundland -3:30
+140,,4005539,Guadalajara,Jalisco,MX,1385629,America/Mexico_City,,,population
+141,,3995465,Monterrey,Nuevo León,MX,1135512,America/Monterrey,,,hub
+142,,3531673,Cancún,Quintana Roo,MX,888797,America/Cancun,,,"zone: Quintana Roo, no daylight saving"
+143,,3981609,Tijuana,Baja California,MX,1922523,America/Tijuana,,,"zone: Pacific, Mexico"
+144,,3703443,Panama City,Panamá,PA,408168,America/Panama,,,hub
+145,,3621849,San José,San José,CR,335007,America/Costa_Rica,,,capital
+146,,3598132,Guatemala City,Guatemala,GT,994938,America/Guatemala,,,capital
+147,,3492908,Santo Domingo,Nacional,DO,2201941,America/Santo_Domingo,,,capital
+148,,4568127,San Juan,San Juan,PR,418140,America/Puerto_Rico,,,"zone: Atlantic, no daylight saving"
+149,,3553478,Havana,Havana,CU,2163824,America/Havana,,,capital
+150,,3646738,Caracas,Distrito Federal,VE,3000000,America/Caracas,,,capital
+151,,3652462,Quito,Pichincha,EC,2781641,America/Guayaquil,,,capital
+152,,3674962,Medellín,Antioquia,CO,1999979,America/Bogota,,,population
+153,,3441575,Montevideo,Montevideo Department,UY,1270737,America/Montevideo,,,capital
+154,,3439389,Asunción,Asuncion,PY,1482200,America/Asuncion,,,capital
+155,,3911925,La Paz,La Paz Department,BO,2004652,America/La_Paz,,,capital
+156,,3469058,Brasília,Federal District,BR,2207718,America/Sao_Paulo,,,capital
+157,,3470127,Belo Horizonte,Minas Gerais,BR,2721564,America/Sao_Paulo,,,population
+158,,3663517,Manaus,Amazonas,BR,2219580,America/Manaus,,,zone: Amazon -4
+159,,3489854,Kingston,Kingston,JM,937700,America/Jamaica,,,capital
+160,,3573890,Port of Spain,Port of Spain,TT,49031,America/Port_of_Spain,,,capital
+161,,2655603,Birmingham,England,GB,1157603,Europe/London,,,population
+162,,2650225,Edinburgh,Scotland,GB,514990,Europe/London,,,capital
+163,,2648579,Glasgow,Scotland,GB,626410,Europe/London,,,population
+164,,2644210,Liverpool,England,GB,496770,Europe/London,,,population
+165,,2644688,Leeds,England,GB,536280,Europe/London,,,population
+166,,2654675,Bristol,England,GB,479024,Europe/London,,,population
+167,,2655984,Belfast,Northern Ireland,GB,348005,Europe/London,,,capital
+168,,2653822,Cardiff,Wales,GB,372089,Europe/London,,,capital
+169,,3128760,Barcelona,Catalonia,ES,1686208,Europe/Madrid,,,hub
+170,,2509954,Valencia,Valencia,ES,824340,Europe/Madrid,,,population
+171,,2510911,Sevilla,Andalusia,ES,686741,Europe/Madrid,seville,,population
+172,,2660646,Geneva,Geneva,CH,201741,Europe/Zurich,,,hub
+173,,2911298,Hamburg,Hamburg,DE,1973896,Europe/Berlin,,,hub
+174,,2886242,Köln,North Rhine-Westphalia,DE,1024621,Europe/Berlin,cologne,,population
+175,,2934246,Düsseldorf,North Rhine-Westphalia,DE,618685,Europe/Berlin,,,hub
+176,,2825297,Stuttgart,Baden-Wurttemberg,DE,612663,Europe/Berlin,,,population
+177,,2996944,Lyon,Auvergne-Rhône-Alpes,FR,520774,Europe/Paris,,,population
+178,,2995469,Marseille,Provence-Alpes-Côte d'Azur,FR,877215,Europe/Paris,,,population
+179,,2990440,Nice,Provence-Alpes-Côte d'Azur,FR,342669,Europe/Paris,,,population
+180,,3172394,Naples,Campania,IT,909048,Europe/Rome,,,population
+181,,3165524,Turin,Piedmont,IT,847287,Europe/Rome,,,population
+182,,2735943,Porto,Porto,PT,252687,Europe/Lisbon,,,population
+183,,2747891,Rotterdam,South Holland,NL,868135,Europe/Amsterdam,,,population
+184,,2747373,The Hague,South Holland,NL,474292,Europe/Amsterdam,,,population
+185,,2803138,Antwerp,Flanders,BE,529247,Europe/Brussels,,,population
+186,,2960316,Luxembourg,Luxembourg,LU,76684,Europe/Luxembourg,,,hub
+187,,3143244,Oslo,Oslo,NO,1082575,Europe/Oslo,,,capital
+188,,658225,Helsinki,Uusimaa,FI,658864,Europe/Helsinki,,,capital
+189,,3413829,Reykjavík,Capital Region,IS,118918,Atlantic/Reykjavik,,,capital
+190,,588409,Tallinn,Harjumaa,EE,394024,Europe/Tallinn,,,capital
+191,,456172,Riga,Riga,LV,742572,Europe/Riga,,,capital
+192,,593116,Vilnius,Vilnius,LT,542366,Europe/Vilnius,,,capital
+193,,3067696,Prague,Prague,CZ,1165581,Europe/Prague,,,capital
+194,,3054643,Budapest,Budapest,HU,1741041,Europe/Budapest,,,capital
+195,,683506,Bucharest,Bucharest,RO,1877155,Europe/Bucharest,,,capital
+196,,727011,Sofia,Sofia-Capital,BG,1152556,Europe/Sofia,,,capital
+197,,792680,Belgrade,Central Serbia,RS,1273651,Europe/Belgrade,,,capital
+198,,3186886,Zagreb,Zagreb,HR,663592,Europe/Zagreb,,,capital
+199,,3196359,Ljubljana,Ljubljana,SI,272220,Europe/Ljubljana,,,capital
+200,,3060972,Bratislava,Bratislava Region,SK,423737,Europe/Bratislava,,,capital
+201,,703448,Kyiv,Kyiv City,UA,2952301,Europe/Kyiv,,,capital
+202,,625144,Minsk,Minsk City,BY,1742124,Europe/Minsk,,,capital
+203,,498817,Saint Petersburg,St. Petersburg,RU,5351935,Europe/Moscow,,,population
+204,,3094802,Kraków,Lesser Poland,PL,816614,Europe/Warsaw,,,population
+205,,2562305,Valletta,Valletta,MT,6794,Europe/Malta,,,capital
+206,,146268,Nicosia,Nicosia,CY,200452,Asia/Nicosia,,,capital
+207,,3183875,Tirana,Tirana,AL,418495,Europe/Tirane,,,capital
+208,,785842,Skopje,Grad Skopje,MK,474889,Europe/Skopje,,,capital
+209,,3191281,Sarajevo,Federation of B&H,BA,696731,Europe/Sarajevo,,,capital
+210,,618426,Chisinau,Chișinău Municipality,MD,635994,Europe/Chisinau,,,capital
+211,,250441,Amman,Amman,JO,1275857,Asia/Amman,,,capital
+212,,276781,Beirut,Beirut,LB,1916100,Asia/Beirut,,,capital
+213,,98182,Baghdad,Baghdad,IQ,7216000,Asia/Baghdad,,,capital
+214,,281184,Jerusalem,Jerusalem,IL,971800,Asia/Jerusalem,,,population
+215,,292672,Sharjah,Sharjah,AE,1800000,Asia/Dubai,,,hub
+216,,104515,Makkah,Mecca Region,SA,1578722,Asia/Riyadh,mecca,,population
+217,,109223,Madinah,Medina Region,SA,1300000,Asia/Riyadh,medina,,population
+218,,110336,Dammam,Eastern Province,SA,1252523,Asia/Riyadh,,,hub
+219,,323786,Ankara,Ankara,TR,3517182,Europe/Istanbul,,,capital
+220,,311046,İzmir,İzmir Province,TR,2938292,Europe/Istanbul,,,population
+221,,587084,Baku,Baki,AZ,2351300,Asia/Baku,,,capital
+222,,611717,Tbilisi,Tbilisi,GE,1331485,Asia/Tbilisi,,,capital
+223,,616052,Yerevan,Yerevan,AM,1144700,Asia/Yerevan,,,capital
+224,,95446,Erbil,Erbil,IQ,1612700,Asia/Baghdad,,,population
+225,,1512569,Tashkent,Tashkent,UZ,1978028,Asia/Tashkent,,,capital
+226,,1526384,Almaty,Almaty,KZ,1977011,Asia/Almaty,,,population
+227,,1526273,Astana,Astana,KZ,1544142,Asia/Almaty,,,capital
+228,,1528675,Bishkek,Bishkek,KG,900000,Asia/Bishkek,,,capital
+229,,1279233,Ahmedabad,Gujarat,IN,6357693,Asia/Kolkata,,,population
+230,,1269515,Jaipur,Rajasthan,IN,3046163,Asia/Kolkata,,,population
+231,,1264733,Lucknow,Uttar Pradesh,IN,2472011,Asia/Kolkata,,,population
+232,,1274746,Chandigarh,Chandigarh,IN,970602,Asia/Kolkata,,,population
+233,,1273874,Kochi,Kerala,IN,633553,Asia/Kolkata,,,population
+234,,1255364,Surat,Gujarat,IN,4591246,Asia/Kolkata,,,population
+235,,1179400,Faisalabad,Punjab,PK,3800193,Asia/Karachi,,,population
+236,,1166993,Rawalpindi,Punjab,PK,3357612,Asia/Karachi,,,population
+237,,1168197,Peshawar,Khyber Pakhtunkhwa,PK,4758762,Asia/Karachi,,,population
+238,,1169825,Multan,Punjab,PK,2169915,Asia/Karachi,,,population
+239,,1167528,Quetta,Balochistan,PK,1565546,Asia/Karachi,,,population
+240,,1205733,Chattogram,Chittagong,BD,3920222,Asia/Dhaka,,,population
+241,,1138958,Kabul,Kabul,AF,4434550,Asia/Kabul,,,capital: zone +4:30
+242,,1282027,Male,Kaafu Atoll,MV,103693,Indian/Maldives,,,capital
+243,,1809858,Guangzhou,Guangdong,CN,18676605,Asia/Shanghai,,,hub
+244,,1815286,Chengdu,Sichuan,CN,20937757,Asia/Shanghai,,,population
+245,,1814906,Chongqing,Chongqing,CN,22000000,Asia/Shanghai,,,population
+246,,1791247,Wuhan,Hubei,CN,13739000,Asia/Shanghai,,,population
+247,,1808926,Hangzhou,Zhejiang,CN,11936010,Asia/Shanghai,,,population
+248,,1799962,Nanjing,Jiangsu,CN,9314685,Asia/Shanghai,,,population
+249,,1792947,Tianjin,Tianjin,CN,13866009,Asia/Shanghai,,,population
+250,,1790630,Xi’an,Shaanxi,CN,12952907,Asia/Shanghai,,,population
+251,,1838524,Busan,Busan,KR,3285147,Asia/Seoul,,,population
+252,,1856057,Nagoya,Aichi,JP,2332176,Asia/Tokyo,,,population
+253,,1863967,Fukuoka,Fukuoka,JP,1612392,Asia/Tokyo,,,population
+254,,2128295,Sapporo,Hokkaido,JP,1973832,Asia/Tokyo,,,population
+255,,1821274,Macau,,MO,649335,Asia/Macau,,,hub
+256,,2028462,Ulan Bator,Ulaanbaatar,MN,844818,Asia/Ulaanbaatar,ulaanbaatar,,capital
+257,,1673820,Kaohsiung,Takao,TW,2737660,Asia/Taipei,,,population
+258,,1717512,Cebu City,Central Visayas,PH,965332,Asia/Manila,,,population
+259,,1625822,Surabaya,East Java,ID,3018022,Asia/Jakarta,,,population
+260,,1645528,Denpasar,Bali,ID,670210,Asia/Makassar,,,"zone: Bali, Central Indonesia"
+261,,1821306,Phnom Penh,Phnom Penh,KH,1573544,Asia/Phnom_Penh,,,capital
+262,,1651944,Vientiane,Vientiane Prefecture,LA,840940,Asia/Vientiane,,,capital
+263,,1298824,Yangon,Yangon,MM,4477638,Asia/Yangon,,,zone: +6:30
+264,,6611854,Nay Pyi Taw,Nay Pyi Taw,MM,925000,Asia/Yangon,naypyidaw,,capital
+265,,1735106,George Town,Penang,MY,158336,Asia/Kuala_Lumpur,,,population
+266,,1583992,Da Nang,Da Nang City,VN,1276000,Asia/Ho_Chi_Minh,,,population
+267,,1820906,Bandar Seri Begawan,Brunei-Muara District,BN,64409,Asia/Brunei,,,capital
+268,,2172517,Canberra,Australian Capital Territory,AU,367752,Australia/Sydney,,,capital
+269,,2073124,Darwin,Northern Territory,AU,139902,Australia/Darwin,,,zone: Northern Territory +9:30
+270,,2163355,Hobart,Tasmania,AU,254930,Australia/Hobart,,,zone: Tasmania
+271,,2179537,Wellington,Wellington Region,NZ,381900,Pacific/Auckland,,,capital
+272,,2192362,Christchurch,Canterbury,NZ,419200,Pacific/Auckland,,,population
+273,,2198148,Suva,Central,FJ,77366,Pacific/Fiji,,,capital
+274,,2352778,Abuja,FCT,NG,2690000,Africa/Lagos,,,capital
+275,,344979,Addis Ababa,Addis Ababa,ET,3860000,Africa/Addis_Ababa,,,capital
+276,,160263,Dar es Salaam,Dar es Salaam Region,TZ,5383728,Africa/Dar_es_Salaam,,,population
+277,,232422,Kampala,Central Region,UG,1680600,Africa/Kampala,,,capital
+278,,202061,Kigali,Kigali,RW,1132686,Africa/Kigali,,,capital
+279,,2314302,Kinshasa,Kinshasa,CD,16000000,Africa/Kinshasa,,,capital
+280,,2240449,Luanda,Luanda,AO,2776168,Africa/Luanda,,,capital
+281,,890299,Harare,Harare,ZW,1542813,Africa/Harare,,,capital
+282,,909137,Lusaka,Lusaka Province,ZM,2212301,Africa/Lusaka,,,capital
+283,,1040652,Maputo,Maputo City,MZ,1254837,Africa/Maputo,,,capital
+284,,2507480,Algiers,Algiers,DZ,2364230,Africa/Algiers,,,capital
+285,,2464470,Tunis,Tunis Governorate,TN,693210,Africa/Tunis,,,capital
+286,,2210247,Tripoli,Tripoli,LY,1302947,Africa/Tripoli,,,capital
+287,,379252,Khartoum,Khartoum,SD,1974647,Africa/Khartoum,,,capital
+288,,2253354,Dakar,Dakar,SN,2646503,Africa/Dakar,,,capital
+289,,2293538,Abidjan,Abidjan Autonomous District,CI,6321017,Africa/Abidjan,,,population
+290,,2542997,Marrakesh,Marrakesh-Safi,MA,995871,Africa/Casablanca,,,population
+291,,1007311,Durban,KwaZulu-Natal,ZA,3338026,Africa/Johannesburg,,,population
+292,,964137,Pretoria,Gauteng,ZA,2112693,Africa/Johannesburg,,,capital
+293,,934154,Port Louis,Port Louis,MU,155226,Indian/Mauritius,,,capital
+294,,53654,Mogadishu,Banaadir,SO,2587183,Africa/Mogadishu,,,capital
+295,,2538475,Rabat,Rabat-Salé-Kénitra,MA,1655753,Africa/Casablanca,,,capital
+296,,3571824,Nassau,New Providence,BS,227940,America/Nassau,,,capital
+297,,3583361,San Salvador,San Salvador Department,SV,525990,America/El_Salvador,,,capital
+298,,3600949,Tegucigalpa,Francisco Morazán Department,HN,850848,America/Tegucigalpa,,,capital
+299,,3617763,Managua,Managua Department,NI,973087,America/Managua,,,capital
+300,,3718426,Port-au-Prince,Ouest,HT,1234742,America/Port-au-Prince,,,capital

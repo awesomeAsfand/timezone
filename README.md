@@ -4,7 +4,7 @@ World clock, time zone converter and meeting planner, built with Django, Postgre
 and Docker. The full brief is in [BRIEF.md](BRIEF.md); choices and their reasons are in
 [docs/decisions.md](docs/decisions.md).
 
-Status: **Phase 1 (skeleton) done.** Sections marked *(coming)* are filled in by later phases.
+Status: **Phase 2 (data) done; waiting for review of the data tables.** Sections marked *(coming)* are filled in by later phases.
 
 ## What you need
 
@@ -20,7 +20,14 @@ Status: **Phase 1 (skeleton) done.** Sections marked *(coming)* are filled in by
 make up
 ```
 
-Then open <http://localhost:8000>. The first run downloads images and takes a few minutes.
+Then load city data and open <http://localhost:8000>:
+
+```sh
+make import-sample   # 150 cities, a few seconds; enough to develop with
+make import-data     # or: every city in GeoNames (about 34,000), under a minute
+```
+
+The first run downloads images and takes a few minutes.
 
 `make up` starts the database, Redis, the web server and the CSS watcher, waits until
 they are healthy, and applies migrations. Edits to Python files and templates reload
@@ -48,7 +55,10 @@ Settings come from `.env.example`. To change one locally, copy it to `.env` and 
 | `make superuser` | `docker compose run --rm web python manage.py createsuperuser` | Create an admin login |
 | `make shell` | `docker compose run --rm web python manage.py shell` | Django shell |
 | `make dbshell` | `docker compose exec db psql -U timezone -d timezone` | Database shell |
-| `make import-data` | *(coming in Phase 2)* | Download and import GeoNames and the data tables |
+| `make import-data` | `docker compose run --rm web python manage.py import_data` | Download (or reuse cached) GeoNames files, import every city, load the data tables |
+| `make import-sample` | `docker compose run --rm web python manage.py import_data --sample` | The same, with the 150-city sample in `data/sample/` |
+| `make load-tables` | `docker compose run --rm web python manage.py load_tables` | Reload the tables in `data/` after editing one |
+| `make check-search` | `docker compose run --rm web python manage.py check_search` | After a full import: check that 37 known searches rank the right city first |
 | `make e2e` | *(coming in Phase 3)* | Browser tests |
 
 To wipe the local database and start fresh: `docker compose down -v`, then `make up`.
@@ -75,16 +85,48 @@ deploy checks, a vulnerability audit, and a production image build. Dependabot
 config/            settings (base, local, test, production), URLs, WSGI
   env.py           reads settings from environment variables
 accounts/          the custom user model (staff only at launch)
-core/              health check, home page, site-wide template values
+core/              health check, home page, rate limiting
+places/            countries, regions, cities, weekends, importers, city search API
+zones/             time maths (timemath.py), zone abbreviations
+data/              reviewed data tables (CSV) and the 150-city sample
 templates/         Django templates
 assets/css/        Tailwind source; built into static/css/site.css
 static/            static files (built CSS is not committed)
-tests/             pytest tests
+tests/             pytest tests; tests/fixtures/time_cases.json is shared with the planner
 requirements/      base.txt (runtime), dev.txt (tests and tools)
 docs/              decisions and logs
 ```
 
-## Import data *(coming in Phase 2)*
+## Import data
+
+Five datasets drive the site; [docs/data-sources.md](docs/data-sources.md) explains each.
+
+| Dataset | File | Loaded by |
+| --- | --- | --- |
+| Countries, regions, cities | GeoNames, downloaded | `make import-data` |
+| Weekend days | `data/weekends.csv` | `make load-tables` |
+| Zone abbreviations | `data/abbreviations.csv` | `make load-tables` |
+| Zone-pair pages | `data/abbreviation_pairs.csv` | `make load-tables` |
+| Top cities | `data/top_cities.csv` | `make load-tables` |
+
+Every import can be run again safely: it updates rows instead of duplicating them.
+GeoNames files are cached for a week in the `downloads` Docker volume; add `--refresh` to
+`import_data` to download them again.
+
+**Editing a table.** Edit the CSV, run `make load-tables`, then `make test`. A bad row stops
+the load and names the line. Abbreviation offsets are checked against tzdata, so a wrong
+offset cannot load. Log each change in [docs/data-log.md](docs/data-log.md).
+
+**Slugs never change.** A city gets its slug the first time it is imported and keeps it.
+To try different slug rules before launch, run
+`docker compose run --rm web python manage.py assign_slugs --reset` (development only).
+
+**City search API.** `GET /api/cities/?q=sao paulo&limit=10` returns JSON, biggest and
+closest matches first. It ignores accents, tolerates typos, matches alternate names
+(Bombay finds Mumbai) and is limited to 120 requests a minute per visitor.
+Ranking mixes text similarity, population, exact-name matches, the hand-picked top cities
+and typed qualifiers ("portland maine"). After changing it, run `make check-search` on the
+full import; the cases are in `tests/fixtures/search_cases.json`.
 
 ## Deploy *(coming in Phase 6)*
 

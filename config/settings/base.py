@@ -23,8 +23,11 @@ INSTALLED_APPS = [
     "django.contrib.sessions",
     "django.contrib.messages",
     "django.contrib.staticfiles",
+    "django.contrib.postgres",
     "accounts",
     "core",
+    "places",
+    "zones",
 ]
 
 MIDDLEWARE = [
@@ -105,6 +108,14 @@ ADMIN_URL = env("DJANGO_ADMIN_URL", "admin/")
 
 # Google Analytics 4. Empty means no analytics code is loaded at all.
 GA4_MEASUREMENT_ID = env("GA4_MEASUREMENT_ID", "")
+
+# The request header holding the visitor's real IP, set by the proxy in front of Django
+# (Caddy passes Cloudflare's CF-Connecting-IP). Empty: use the connection's address.
+CLIENT_IP_HEADER = env("CLIENT_IP_HEADER", "")
+SEARCH_RATE_LIMIT_PER_MINUTE = env_int("SEARCH_RATE_LIMIT_PER_MINUTE", 120)
+
+# The data tables Asfand reviews (see docs/data-sources.md).
+DATA_DIR = BASE_DIR / "data"
 
 LOGGING = {
     "version": 1,

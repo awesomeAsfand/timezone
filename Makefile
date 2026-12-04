@@ -6,11 +6,12 @@ RUN := $(COMPOSE) run --rm web
 RUN_NODEPS := $(COMPOSE) run --rm --no-deps web
 
 .PHONY: help up down build logs migrate makemigrations superuser shell bash dbshell \
-        import-data test e2e lint format audit
+        import-data import-sample load-tables check-search test e2e lint format audit
 
 help:
 	@echo "make up | down | build | logs | migrate | makemigrations | superuser"
-	@echo "make shell | bash | dbshell | import-data | test | e2e | lint | format | audit"
+	@echo "make import-data | import-sample | load-tables | check-search"
+	@echo "make shell | bash | dbshell | test | e2e | lint | format | audit"
 
 up:
 	$(COMPOSE) up -d --build --wait
@@ -44,7 +45,13 @@ dbshell:
 	$(COMPOSE) exec db psql -U timezone -d timezone
 
 import-data:
-	@echo "The data importers arrive in Phase 2."
+	$(RUN) python manage.py import_data
+
+import-sample:
+	$(RUN) python manage.py import_data --sample
+
+load-tables:
+	$(RUN) python manage.py load_tables
 
 test:
 	$(RUN) pytest
@@ -62,3 +69,6 @@ format:
 
 audit:
 	$(RUN_NODEPS) pip-audit -r requirements/base.txt
+
+check-search:
+	$(RUN) python manage.py check_search
