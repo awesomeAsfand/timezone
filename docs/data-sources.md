@@ -90,9 +90,11 @@ both conversions side by side. Every ambiguous meaning is labelled the same way 
 | GST | Gulf Standard Time (+4) | South Georgia Time (−2) |
 | AST | *None: both shared* | AST (UTC−4) – Atlantic and AST (UTC+3) – Arabia, shown side by side |
 
-The pairs file lists 100 pairs in both directions (200 pages), ranked by estimated demand
+The pairs file lists 102 pairs in both directions (204 pages), ranked by estimated demand
 around the India–US, US-internal, US–UK/Europe, US–Asia-Pacific and Gulf–South Asia
-corridors. Replace the ranks with Keyword Planner volumes when available.
+corridors. Replace the ranks with Keyword Planner volumes when available. Added at Asfand's request
+on 4 December 2026: AST–IST and AST–PKT in both directions (Saudi Arabia and the Gulf to
+India and Pakistan), shown with both AST meanings.
 
 ## 5. Top cities: `data/top_cities.csv` (approved 4 December 2026)
 

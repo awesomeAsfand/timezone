@@ -1,0 +1,500 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Overlap Time Planner</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap">
+<style>
+/* VOICE everyday work tool: calm, exact, quick to read
+   IDEA a sky chart: each city's day drawn as night, twilight, daylight and gold working hours on one shared clock
+   PICTURE the hour grid itself, full width, with a gold fit strip on top showing where working hours meet
+   COLOUR night-sky header #1f2160, white ground, day blue, twilight lilac, working gold #ffc83d, selection coral #ff4f2b
+   TYPE Inter Tight 700 for titles and figures, Inter for text, tabular numbers
+   LAYOUT laptop: sky header, grid across the width, selected slot beside best times, clock changes; phone: grid scrolls sideways with city names pinned */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0f1124);--ink:light-dark(#141726,#eef0ff);--mute:light-dark(#585d75,#a6aacb);--line:light-dark(#e3e5ef,#2a2d4a);--panel:light-dark(#f6f7fb,#171a35);--night:light-dark(#2b2d6e,#1b1d4c);--twi:light-dark(#b3aef0,#5a55b0);--day:light-dark(#d9edff,#33527d);--work:light-dark(#ffc83d,#f0b52a);--acc:#ff4f2b;--sky:#1f2160}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+h1,h2{font-family:"Inter Tight",Inter,system-ui,sans-serif;font-weight:700;letter-spacing:-.02em;line-height:1.05;margin:0}
+.band{padding:clamp(20px,3vw,36px) max(4vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+button,input,select{font:inherit;color:inherit}
+.btn{min-height:44px;padding:0 14px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:10px;cursor:pointer}
+.btn:hover{border-color:var(--mute)}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+.sub{font-size:13px;color:var(--mute)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<header class="band top">
+<style>
+.top{background:var(--sky);color:#fff;padding-bottom:22px}
+.top .wrap{display:grid;gap:14px}
+.hd{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px 24px}
+.hd h1{font-size:clamp(34px,4.6vw,48px)}
+.hd p{margin:6px 0 0;color:#cfcdf5;max-width:62ch}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.top input{min-height:44px;padding:0 12px;border:0;border-radius:10px;background:#fff;color:#141726;font-size:16px;width:100%}
+.top .btn{background:transparent;color:#fff;border-color:rgb(255 255 255/.35)}
+.top .btn:hover{border-color:#fff}
+.top .go{background:var(--work);color:#2b1f00;border-color:var(--work);font-weight:600}
+.ask{flex:1 1 300px;display:flex;gap:8px}
+.add{position:relative;flex:1 1 300px}
+.sug{position:absolute;z-index:9;left:0;right:0;top:calc(100% + 6px);background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:12px;box-shadow:0 10px 30px rgb(0 0 0/.25);max-height:300px;overflow:auto;display:none}
+.sug button{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;min-height:44px;padding:0 12px;border:0;background:none;text-align:left;cursor:pointer}
+.sug button.on,.sug button:hover{background:var(--panel)}
+.sug p{margin:0;padding:12px;color:var(--mute)}
+.seg{display:inline-flex;border:1px solid rgb(255 255 255/.35);border-radius:10px;overflow:hidden}
+.seg button{min-height:44px;padding:0 14px;border:0;background:none;color:#fff;cursor:pointer}
+.seg button[aria-pressed=true]{background:#fff;color:var(--sky);font-weight:600}
+.res{margin:0;min-height:1.55em;color:#cfcdf5}
+.res b{color:#fff}
+.days{display:flex;gap:6px;overflow-x:auto;flex:1 1 520px;padding:2px}
+.days button{flex:1 0 78px;min-height:52px;border:1px solid rgb(255 255 255/.3);border-radius:10px;background:none;color:#fff;cursor:pointer;line-height:1.2;padding:6px}
+.days button small{display:block;font-size:13px;color:#cfcdf5}
+.days button.td{border-color:#fff}
+.days button[aria-pressed=true]{background:var(--work);border-color:var(--work);color:#2b1f00}
+.days button[aria-pressed=true] small{color:#4a3800}
+.top input.dp{width:auto;flex:none}
+.ask input{width:auto;flex:1 1 auto}
+.dnav{display:flex;gap:8px;align-items:center;flex:none}
+</style>
+<div class="wrap">
+ <div class="hd">
+  <div><h1>Overlap</h1><p>World clock and meeting planner. Drag across the hours to pick a slot, or type a time like “3pm Dubai tomorrow”.</p></div>
+  <div class="seg" role="group" aria-label="Clock format"><button type="button" id="f12" aria-pressed="true">am/pm</button><button type="button" id="f24" aria-pressed="false">24h</button></div>
+ </div>
+ <div class="row">
+  <div class="ask"><input id="ask" placeholder="3pm Dubai tomorrow" aria-label="Convert a time" autocomplete="off"><button type="button" class="btn go" id="go">Convert</button></div>
+  <div class="add"><input id="addq" placeholder="Add a city, country code or zone (PST, GMT)" aria-label="Add a city" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="sug"><div class="sug" id="sug" role="listbox"></div></div>
+ </div>
+ <p class="res" id="res" aria-live="polite">Try 9:30 London, 14:00 New York Monday, or noon Tokyo.</p>
+ <div class="row"><div class="days" id="days"></div><div class="dnav"><button type="button" class="btn" id="prev" aria-label="Previous week">‹</button><button type="button" class="btn" id="next" aria-label="Next week">›</button><input type="date" id="dpick" class="dp" aria-label="Pick a date"></div></div>
+</div>
+</header>
+
+<main>
+<section class="band gb">
+<style>
+.gb{padding-top:22px;padding-bottom:12px}
+.sc{overflow-x:auto;border:1px solid var(--line);border-radius:14px}
+.g{--lw:200px;position:relative;display:grid;grid-template-columns:var(--lw) repeat(24,minmax(40px,1fr));min-width:calc(var(--lw) + 960px);user-select:none;-webkit-user-select:none}
+.lab{position:sticky;left:0;z-index:3;background:var(--bg);border-right:1px solid var(--line);border-top:1px solid var(--line);padding:6px 12px;display:flex;flex-direction:column;justify-content:center;line-height:1.25}
+.lab.hd0{border-top:0;background:var(--panel)}
+.nm{all:unset;cursor:pointer;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-radius:4px}
+.nm:hover{text-decoration:underline}
+.nm:focus-visible{outline:3px solid var(--acc)}
+.f{position:relative;height:50px;border:0;padding:0;background:var(--panel);cursor:pointer;color:var(--mute);font-size:13px;display:flex;align-items:flex-end;justify-content:center}
+.f i{position:absolute;left:4px;right:4px;bottom:0;border-radius:4px 4px 0 0;background:color-mix(in srgb,var(--work) 45%,transparent)}
+.f.all i{background:var(--work)}
+.f span{position:relative;padding-bottom:5px;font-variant-numeric:tabular-nums}
+.f.all span{color:#3b2a00;font-weight:600}
+.c{height:58px;border-top:1px solid var(--line);display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.15;font-size:14px;font-variant-numeric:tabular-nums;white-space:nowrap;cursor:pointer}
+.c+.c{border-left:1px solid rgb(128 128 150/.2)}
+.c span{font-size:13px;opacity:.8}
+.n{background:var(--night);color:#ecebff}
+.t{background:var(--twi);color:#1f1c4d}
+.d{background:var(--day);color:light-dark(#173352,#e8f2ff)}
+.w{background:var(--work);color:#3b2a00;font-weight:600}
+.we{background-image:repeating-linear-gradient(135deg,rgb(110 110 140/.4) 0 3px,transparent 3px 8px)}
+.nd{box-shadow:inset 3px 0 0 var(--ink)}
+.sel{position:absolute;inset:0;border:3px solid var(--acc);border-radius:10px;pointer-events:none;z-index:2}
+.now{position:absolute;inset:0;pointer-events:none;z-index:2}
+.now i{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:var(--acc)}
+.now i::before{content:"";position:absolute;top:-5px;left:-4px;width:10px;height:10px;border-radius:50%;background:var(--acc)}
+.lg{display:flex;flex-wrap:wrap;gap:8px 18px;margin:12px 0 0;font-size:13px;color:var(--mute);padding:0;list-style:none}
+.lg li{display:inline-flex;align-items:center;gap:6px}
+.lg i{display:inline-block;width:20px;height:14px;border-radius:4px}
+@media(max-width:600px){.g{--lw:118px}.lab{padding:6px 8px}}
+</style>
+<div class="wrap">
+ <div class="sc" id="sc"><div class="g" id="grid" aria-label="Hour grid"></div></div>
+ <ul class="lg">
+  <li><i class="n"></i>Night</li><li><i class="t"></i>Early or evening</li><li><i class="d"></i>Daytime</li><li><i class="w"></i>Working hours</li><li><i class="d we"></i>Weekend</li><li><i style="border:3px solid var(--acc)"></i>Selected</li><li>Click a city name to set its hours and weekend, or to make it home.</li>
+ </ul>
+</div>
+</section>
+
+<section class="band pb">
+<style>
+.pb{padding-top:12px}
+.two{display:grid;gap:20px;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);align-items:start}
+@media(max-width:860px){.two{grid-template-columns:minmax(0,1fr)}}
+.panel{border:1px solid var(--line);border-radius:14px;padding:clamp(16px,2vw,22px);background:var(--panel)}
+.panel h2{font-size:22px}
+.big{font-family:"Inter Tight",Inter,sans-serif;font-weight:700;font-size:clamp(20px,2.4vw,26px);letter-spacing:-.01em;margin:10px 0 6px;white-space:normal}
+.len{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.len .btn{width:44px;padding:0;font-size:20px}
+.tl{width:100%;border-collapse:collapse;margin:14px 0}
+.tl td{padding:9px 6px;border-top:1px solid var(--line);vertical-align:middle}
+.tl td:nth-child(2){text-align:right}
+.tl td:last-child{text-align:right;width:1%}
+.dd{color:var(--mute);font-size:13px;margin-left:6px}
+.chip{display:inline-block;font-size:13px;padding:2px 9px;border-radius:99px;white-space:nowrap;font-weight:600}
+.acts{display:flex;flex-wrap:wrap;gap:8px}
+.acts a{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);text-decoration:none}
+.acts a:hover{border-color:var(--mute)}
+.btn.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+#best{list-style:none;padding:0;margin:12px 0 0;display:grid;gap:8px}
+.bt{width:100%;text-align:left;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:12px;padding:12px 14px;cursor:pointer;display:grid;gap:2px}
+.bt:hover{border-color:var(--work)}
+.bt b{font-family:"Inter Tight",Inter,sans-serif;font-size:20px}
+.note{margin:6px 0 0;color:var(--mute)}
+</style>
+<div class="wrap two">
+ <div class="panel">
+  <h2>Selected slot</h2>
+  <p class="big num" id="stitle"></p>
+  <div class="len"><span class="sub" id="sfit" aria-live="polite"></span><span style="flex:1"></span><span class="sub">Length</span><button type="button" class="btn" id="lm" aria-label="Shorter">−</button><b class="num" id="slen"></b><button type="button" class="btn" id="lp" aria-label="Longer">+</button></div>
+  <table class="tl"><tbody id="stab"></tbody></table>
+  <div class="acts"><button type="button" class="btn pri" id="copy">Copy times</button><a id="gcal" target="_blank" rel="noopener">Google Calendar</a><a id="ocal" target="_blank" rel="noopener">Outlook</a></div>
+ </div>
+ <div class="panel">
+  <h2>Best times</h2>
+  <p class="note" id="bnote"></p>
+  <ol id="best"></ol>
+  <p class="note" id="bday"></p>
+ </div>
+</div>
+</section>
+
+<section class="band">
+<style>
+.dst{list-style:none;padding:0;margin:14px 0 0}
+.dst li{display:grid;grid-template-columns:9.5em minmax(0,1fr);gap:18px;padding:16px 0;border-top:1px solid var(--line)}
+.dt{font-family:"Inter Tight",Inter,sans-serif;font-weight:700;font-size:26px;line-height:1.05;white-space:nowrap}
+.dt small{display:block;font:500 13px/1.4 Inter,sans-serif;color:var(--mute);margin-top:4px;white-space:normal}
+.dst p{margin:2px 0 0;color:var(--mute)}
+.soon{color:var(--acc)}
+@media(max-width:520px){.dst li{grid-template-columns:minmax(0,1fr);gap:4px}}
+</style>
+<div class="wrap">
+ <h2 style="font-size:clamp(26px,3vw,34px)">Clock changes ahead</h2>
+ <p class="note" style="max-width:70ch">When a city moves to or from daylight saving time, the gap to your other cities changes and recurring meetings shift. These are the next changes for your list.</p>
+ <ul class="dst" id="dst"></ul>
+ <p class="note" id="nodst"></p>
+</div>
+</section>
+</main>
+
+<footer class="band" style="padding-top:8px"><div class="wrap sub">Starts with an example set of cities. Your list is kept in this browser and in the page address, so a copied link opens the same cities. Times come from your browser's time zone database. Weekend days are common defaults for each country; change any city's days and hours from its name.</div></footer>
+
+<style>
+dialog{border:1px solid var(--line);border-radius:16px;padding:22px;background:var(--bg);color:var(--ink);width:min(440px,calc(100vw - 32px))}
+dialog::backdrop{background:rgb(15 17 36/.55)}
+.dl{display:grid;gap:16px}
+.dl h2{font-size:26px}
+.hrs{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:6px}
+.hrs select{min-height:44px;border:1px solid var(--line);border-radius:10px;padding:0 10px;background:var(--bg);font-size:16px}
+fieldset{border:0;padding:0;margin:0}
+legend{font-weight:600;margin-bottom:6px;padding:0}
+.wkd{display:flex;flex-wrap:wrap;gap:6px}
+.wkd button{min-width:52px;min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--bg);cursor:pointer}
+.wkd button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+</style>
+<dialog id="dlg" aria-labelledby="dt0">
+ <div class="dl">
+  <div><h2 id="dt0">City</h2><span class="sub" id="dz"></span></div>
+  <div><b>Working hours</b><div class="hrs"><label class="sub" for="wa">From</label><select id="wa"></select><label class="sub" for="wb">to</label><select id="wb"></select></div></div>
+  <fieldset><legend>Weekend days</legend><div class="wkd" id="wkd"></div></fieldset>
+  <div class="acts"><button type="button" class="btn" id="dh">Make home</button><button type="button" class="btn" id="du">Move up</button><button type="button" class="btn" id="dr">Remove</button><button type="button" class="btn pri" id="done">Done</button></div>
+ </div>
+</dialog>
+
+<script>
+{
+const RAW=`khi|Karachi|PK|Asia/Karachi|pkt pakistan
+lhe|Lahore|PK|Asia/Karachi|
+isb|Islamabad|PK|Asia/Karachi|
+dxb|Dubai|AE|Asia/Dubai|gst uae gulf
+auh|Abu Dhabi|AE|Asia/Dubai|
+ruh|Riyadh|SA|Asia/Riyadh|ast ksa saudi
+jed|Jeddah|SA|Asia/Riyadh|
+doh|Doha|QA|Asia/Qatar|qatar
+kwi|Kuwait City|KW|Asia/Kuwait|kuwait
+bah|Manama|BH|Asia/Bahrain|bahrain
+mct|Muscat|OM|Asia/Muscat|oman
+thr|Tehran|IR|Asia/Tehran|irst iran
+kbl|Kabul|AF|Asia/Kabul|aft afghanistan
+del|New Delhi|IN|Asia/Kolkata|ist india delhi
+bom|Mumbai|IN|Asia/Kolkata|
+blr|Bengaluru|IN|Asia/Kolkata|bangalore
+dac|Dhaka|BD|Asia/Dhaka|bangladesh
+ktm|Kathmandu|NP|Asia/Kathmandu|npt nepal
+cmb|Colombo|LK|Asia/Colombo|sri lanka
+mle|Malé|MV|Indian/Maldives|male maldives
+tas|Tashkent|UZ|Asia/Tashkent|uzbekistan
+ala|Almaty|KZ|Asia/Almaty|kazakhstan
+rgn|Yangon|MM|Asia/Yangon|myanmar
+bkk|Bangkok|TH|Asia/Bangkok|ict thailand
+sgn|Ho Chi Minh City|VN|Asia/Ho_Chi_Minh|saigon vietnam
+han|Hanoi|VN|Asia/Ho_Chi_Minh|
+sin|Singapore|SG|Asia/Singapore|sgt
+kul|Kuala Lumpur|MY|Asia/Kuala_Lumpur|malaysia
+cgk|Jakarta|ID|Asia/Jakarta|wib indonesia
+mnl|Manila|PH|Asia/Manila|pht philippines
+hkg|Hong Kong|HK|Asia/Hong_Kong|hkt
+pek|Beijing|CN|Asia/Shanghai|china
+sha|Shanghai|CN|Asia/Shanghai|
+szx|Shenzhen|CN|Asia/Shanghai|
+tpe|Taipei|TW|Asia/Taipei|taiwan
+icn|Seoul|KR|Asia/Seoul|kst korea
+tyo|Tokyo|JP|Asia/Tokyo|jst japan
+osa|Osaka|JP|Asia/Tokyo|
+itb|Istanbul|TR|Europe/Istanbul|trt turkey
+tlv|Tel Aviv|IL|Asia/Jerusalem|israel
+amm|Amman|JO|Asia/Amman|jordan
+bey|Beirut|LB|Asia/Beirut|lebanon
+bgw|Baghdad|IQ|Asia/Baghdad|iraq
+cai|Cairo|EG|Africa/Cairo|egypt
+lon|London|GB|Europe/London|gmt bst uk
+dub|Dublin|IE|Europe/Dublin|ireland
+lis|Lisbon|PT|Europe/Lisbon|portugal
+mad|Madrid|ES|Europe/Madrid|spain
+bcn|Barcelona|ES|Europe/Madrid|
+par|Paris|FR|Europe/Paris|cet cest france
+bru|Brussels|BE|Europe/Brussels|belgium
+ams|Amsterdam|NL|Europe/Amsterdam|netherlands
+ber|Berlin|DE|Europe/Berlin|cet germany
+fra|Frankfurt|DE|Europe/Berlin|
+muc|Munich|DE|Europe/Berlin|
+zrh|Zurich|CH|Europe/Zurich|switzerland
+rom|Rome|IT|Europe/Rome|italy
+mil|Milan|IT|Europe/Rome|
+vie|Vienna|AT|Europe/Vienna|austria
+prg|Prague|CZ|Europe/Prague|czechia
+waw|Warsaw|PL|Europe/Warsaw|poland
+bud|Budapest|HU|Europe/Budapest|hungary
+sto|Stockholm|SE|Europe/Stockholm|sweden
+osl|Oslo|NO|Europe/Oslo|norway
+cph|Copenhagen|DK|Europe/Copenhagen|denmark
+hel|Helsinki|FI|Europe/Helsinki|eet finland
+ath|Athens|GR|Europe/Athens|eet greece
+buh|Bucharest|RO|Europe/Bucharest|romania
+iev|Kyiv|UA|Europe/Kiev|kiev ukraine
+mow|Moscow|RU|Europe/Moscow|msk russia
+los|Lagos|NG|Africa/Lagos|wat nigeria
+acc|Accra|GH|Africa/Accra|ghana
+nbo|Nairobi|KE|Africa/Nairobi|eat kenya
+add|Addis Ababa|ET|Africa/Addis_Ababa|ethiopia
+jnb|Johannesburg|ZA|Africa/Johannesburg|sast south africa
+cpt|Cape Town|ZA|Africa/Johannesburg|
+cmn|Casablanca|MA|Africa/Casablanca|morocco
+alg|Algiers|DZ|Africa/Algiers|algeria
+krt|Khartoum|SD|Africa/Khartoum|sudan
+nyc|New York|US|America/New_York|est edt et eastern usa
+bos|Boston|US|America/New_York|
+was|Washington DC|US|America/New_York|
+mia|Miami|US|America/New_York|
+atl|Atlanta|US|America/New_York|
+tor|Toronto|CA|America/Toronto|canada
+mtl|Montreal|CA|America/Toronto|
+chi|Chicago|US|America/Chicago|cst cdt ct central
+dfw|Dallas|US|America/Chicago|
+hou|Houston|US|America/Chicago|
+mex|Mexico City|MX|America/Mexico_City|mexico
+den|Denver|US|America/Denver|mst mdt mountain
+phx|Phoenix|US|America/Phoenix|arizona
+lax|Los Angeles|US|America/Los_Angeles|pst pdt pt pacific
+sfo|San Francisco|US|America/Los_Angeles|
+sea|Seattle|US|America/Los_Angeles|
+yvr|Vancouver|CA|America/Vancouver|
+anc|Anchorage|US|America/Anchorage|akst alaska
+hnl|Honolulu|US|Pacific/Honolulu|hst hawaii
+hal|Halifax|CA|America/Halifax|atlantic
+yyt|St. John's|CA|America/St_Johns|nst newfoundland
+bog|Bogotá|CO|America/Bogota|bogota colombia
+lim|Lima|PE|America/Lima|peru
+scl|Santiago|CL|America/Santiago|chile
+bue|Buenos Aires|AR|America/Argentina/Buenos_Aires|art argentina
+sao|São Paulo|BR|America/Sao_Paulo|sao paulo brt brazil
+rio|Rio de Janeiro|BR|America/Sao_Paulo|
+ccs|Caracas|VE|America/Caracas|venezuela
+syd|Sydney|AU|Australia/Sydney|aest aedt australia
+mel|Melbourne|AU|Australia/Melbourne|
+bne|Brisbane|AU|Australia/Brisbane|
+adl|Adelaide|AU|Australia/Adelaide|acst acdt
+per|Perth|AU|Australia/Perth|awst
+akl|Auckland|NZ|Pacific/Auckland|nzst nzdt new zealand
+utc|UTC|—|UTC|utc gmt zulu z`;
+const C=RAW.trim().split('\n').map(l=>l.split('|'));
+const BY={};for(const c of C)BY[c[0]]=c;
+const WE={SA:[5,6],QA:[5,6],KW:[5,6],BH:[5,6],OM:[5,6],EG:[5,6],JO:[5,6],IQ:[5,6],DZ:[5,6],BD:[5,6],IL:[5,6],SD:[5,6],MV:[5,6],IR:[5],AF:[5],NP:[6]};
+const WD=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+const H=36e5,MIN=6e4,DAY=864e5;
+const $=id=>document.getElementById(id);
+const pad=n=>String(n).padStart(2,'0');
+const esc=s=>String(s).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[ch]);
+const F={},DF={};
+function parts(tz,t){const f=F[tz]||(F[tz]=new Intl.DateTimeFormat('en-US',{timeZone:tz,hourCycle:'h23',year:'numeric',month:'numeric',day:'numeric',hour:'numeric',minute:'numeric',weekday:'short'}));const o={};for(const p of f.formatToParts(new Date(t)))o[p.type]=p.value;return{y:+o.year,m:+o.month,d:+o.day,h:(+o.hour)%24,mi:+o.minute,wd:WD.indexOf(o.weekday)}}
+function off(tz,t){const p=parts(tz,t);return Math.round((Date.UTC(p.y,p.m-1,p.d,p.h,p.mi)-Math.floor(t/MIN)*MIN)/MIN)}
+function inst(tz,y,m,d,h,mi){const g=Date.UTC(y,m-1,d,h||0,mi||0);const t=g-off(tz,g)*MIN;return g-off(tz,t)*MIN}
+function fd(tz,t,yr){const k=tz+(yr?'y':'');const f=DF[k]||(DF[k]=new Intl.DateTimeFormat('en-GB',Object.assign({timeZone:tz,weekday:'short',day:'numeric',month:'short'},yr?{year:'numeric'}:{})));return f.format(new Date(t)).replace(',','')}
+const st={list:[],fmt:12,cfg:{},date:null,strip:null,s:9,e:9,week:[]};
+let V=null,drag=false,moved=false,dk=null,sugL=[],sugI=0;
+function ftime(tz,t){const p=parts(tz,t);return st.fmt===24?pad(p.h)+':'+pad(p.mi):((p.h%12)||12)+':'+pad(p.mi)+(p.h<12?' am':' pm')}
+function hm(a){return Math.floor(a/60)+(a%60?':'+pad(a%60):'')+'h'}
+function fdiff(m){return m?(m>0?'+':'−')+hm(Math.abs(m)):'same time'}
+function cfgOf(k){return st.cfg[k]||{a:9,b:17,we:(WE[BY[k][2]]||[0,6]).slice()}}
+const homeTz=()=>BY[st.list[0]][3];
+function todayHome(){const p=parts(homeTz(),Date.now());return{y:p.y,m:p.m,d:p.d}}
+function addDays(o,n){const x=new Date(Date.UTC(o.y,o.m-1,o.d+n));return{y:x.getUTCFullYear(),m:x.getUTCMonth()+1,d:x.getUTCDate()}}
+const same=(a,b)=>a.y===b.y&&a.m===b.m&&a.d===b.d;
+const wdOf=d=>new Date(Date.UTC(d.y,d.m-1,d.d)).getUTCDay();
+function codesFrom(h){return[...new Set(String(h).replace(/^#/,'').toLowerCase().split('-'))].filter(k=>BY[k]).slice(0,12)}
+function save(){try{localStorage.setItem('overlap.v1',JSON.stringify({list:st.list,fmt:st.fmt,cfg:st.cfg}))}catch(e){}const h='#'+st.list.join('-');if(location.hash!==h){try{location.hash=h}catch(e){}}}
+function say(t){$('res').textContent=t}
+
+function compute(date){
+ const t0=inst(homeTz(),date.y,date.m,date.d,0,0);
+ const rows=st.list.map(k=>{const c=BY[k],cf=cfgOf(k),cells=[];let prev='';for(let i=0;i<24;i++){const p=parts(c[3],t0+i*H),key=p.y+'-'+p.m+'-'+p.d,lh=p.h+p.mi/60,we=cf.we.includes(p.wd),work=!we&&lh>=cf.a&&lh+1<=cf.b;cells.push({p,lh,we,work,cls:work?'w':(lh<6||lh>=22)?'n':(lh<8||lh>=18)?'t':'d',nd:key!==prev});prev=key}return{k,c,cf,cells}});
+ const score=[];for(let i=0;i<24;i++)score.push(rows.filter(r=>r.cells[i].work).length);
+ return{t0,rows,score};
+}
+function runs(score){const M=Math.max(...score),out=[];if(!M)return{M,out};for(let i=0;i<24;i++){if(score[i]===M&&(i===0||score[i-1]!==M)){let j=i;while(j<23&&score[j+1]===M)j++;out.push([i,j])}}out.sort((a,b)=>(b[1]-b[0])-(a[1]-a[0])||a[0]-b[0]);return{M,out}}
+function search(q){q=q.toLowerCase().replace(/\./g,'').trim();if(!q)return[];const out=[];for(const c of C){const nm=c[1].toLowerCase().replace(/\./g,''),al=' '+c[4]+' ';const s=c[0]===q?100:nm===q?95:nm.startsWith(q)?85:al.includes(' '+q+' ')?70:nm.includes(q)?55:al.includes(q)?45:c[2].toLowerCase()===q?40:c[3].toLowerCase().replace(/_/g,' ').includes(q)?30:0;if(s)out.push([s,c])}return out.sort((a,b)=>b[0]-a[0]).slice(0,8).map(x=>x[1])}
+
+function cellText(x){const p=x.p;if(x.nd)return`<b>${WD[p.wd]}</b><span>${p.d}</span>`;if(st.fmt===24)return`<b>${pad(p.h)}</b><span>${p.mi?':'+pad(p.mi):'&nbsp;'}</span>`;return`<b>${(p.h%12)||12}${p.mi?':'+pad(p.mi):''}</b><span>${p.h<12?'am':'pm'}</span>`}
+function render(){
+ V=compute(st.date);
+ const n=st.list.length,ht=homeTz(),hn=BY[st.list[0]][1],now=Date.now();
+ let h=`<div class="lab hd0"><b>Fit</b><span class="sub">in working hours</span></div>`;
+ h+=V.score.map((s,i)=>`<button type="button" class="f${s===n?' all':''}" data-i="${i}" aria-label="${esc(ftime(ht,V.t0+i*H)+' '+hn)}: ${s} of ${n} in working hours"><i style="height:${Math.round(s/n*100)}%"></i><span>${s}/${n}</span></button>`).join('');
+ V.rows.forEach((r,ri)=>{const p=parts(r.c[3],now),df=off(r.c[3],now)-off(ht,now);
+  h+=`<div class="lab"><button type="button" class="nm" data-k="${r.k}" title="Settings for ${esc(r.c[1])}">${esc(r.c[1])}</button><span class="sub num">${esc(ftime(r.c[3],now))} ${WD[p.wd]} · ${ri?esc(fdiff(df)):'home'}</span></div>`;
+  h+=r.cells.map((x,i)=>`<div class="c ${x.cls}${x.we?' we':''}${x.nd&&i?' nd':''}" data-i="${i}" title="${esc(r.c[1]+': '+fd(r.c[3],V.t0+i*H)+', '+ftime(r.c[3],V.t0+i*H))}">${cellText(x)}</div>`).join('')});
+ h+=`<div class="sel" id="sel"></div>`;
+ const ni=(now-V.t0)/H;if(ni>=0&&ni<24)h+=`<div class="now" style="grid-column:${2+Math.floor(ni)};grid-row:2/${n+2}"><i style="left:${((ni%1)*100).toFixed(1)}%"></i></div>`;
+ $('grid').innerHTML=h;placeSel();renderDays();renderPanels();
+}
+function placeSel(){const el=$('sel');if(!el)return;const a=Math.min(st.s,st.e),b=Math.max(st.s,st.e);el.style.gridColumn=`${2+a}/${3+b}`;el.style.gridRow=`1/${st.list.length+2}`;for(const f of document.querySelectorAll('.f'))f.setAttribute('aria-pressed',String(+f.dataset.i>=a&&+f.dataset.i<=b))}
+function scrollToSel(){const sc=$('sc'),f=document.querySelector(`.f[data-i="${Math.min(st.s,st.e)}"]`),l=document.querySelector('.lab');if(!f||!l)return;const x=f.offsetLeft-l.offsetWidth-f.offsetWidth;if(f.offsetLeft-l.offsetWidth<sc.scrollLeft||f.offsetLeft+f.offsetWidth>sc.scrollLeft+sc.clientWidth)sc.scrollLeft=Math.max(0,x)}
+function renderDays(){const t=todayHome(),n=st.list.length;st.week=[];let h='';for(let i=0;i<7;i++){const d=addDays(st.strip,i),v=compute(d),M=Math.max(...v.score),hrs=v.score.filter(s=>s===M).length;st.week.push({d,M,hrs});h+=`<button type="button" data-o="${i}" aria-pressed="${same(d,st.date)}"${same(d,t)?' class="td"':''}><b>${WD[wdOf(d)]} ${d.d}</b><small>${M?M+'/'+n+' · '+hrs+'h':'no overlap'}</small></button>`}$('days').innerHTML=h;$('dpick').value=`${st.date.y}-${pad(st.date.m)}-${pad(st.date.d)}`}
+function stat(r,a,b){const cs=r.cells.slice(a,b+1);if(cs.some(x=>x.we))return['we','Weekend'];if(cs.every(x=>x.work))return['w','Working'];if(cs.some(x=>x.cls==='n'))return['n','Night'];return['t',cs[0].lh<r.cf.a?'Early':'After hours']}
+const z=t=>new Date(t).toISOString().replace(/[-:]/g,'').replace(/\.\d{3}/,'');
+function summary(tS,tE){return st.list.map(k=>{const c=BY[k];return`${c[1]}: ${fd(c[3],tS)}, ${ftime(c[3],tS)} – ${ftime(c[3],tE)}`}).join('\n')}
+function renderPanels(){
+ const n=st.list.length,ht=homeTz(),hn=BY[st.list[0]][1],a=Math.min(st.s,st.e),b=Math.max(st.s,st.e),tS=V.t0+a*H,tE=V.t0+(b+1)*H,hp=parts(ht,tS);
+ $('stitle').textContent=`${fd(ht,tS)}, ${ftime(ht,tS)} – ${ftime(ht,tE)} ${hn} time`;
+ $('slen').textContent=(b-a+1)+' h';
+ let ok=0;
+ $('stab').innerHTML=V.rows.map(r=>{const[c,l]=stat(r,a,b);if(c==='w')ok++;const ps=parts(r.c[3],tS),dd=ps.d!==hp.d?`<span class="dd">${WD[ps.wd]} ${ps.d}</span>`:'';return`<tr><td>${esc(r.c[1])}</td><td class="num">${esc(ftime(r.c[3],tS))} – ${esc(ftime(r.c[3],tE))}${dd}</td><td><span class="chip ${c==='we'?'d we':c}">${l}</span></td></tr>`}).join('');
+ $('sfit').textContent=ok===n?'Everyone is in working hours':`${ok} of ${n} in working hours`;
+ const txt=summary(tS,tE);
+ $('gcal').href=`https://calendar.google.com/calendar/render?action=TEMPLATE&text=Meeting&dates=${z(tS)}/${z(tE)}&details=${encodeURIComponent(txt)}`;
+ $('ocal').href=`https://outlook.live.com/calendar/0/deeplink/compose?path=%2Fcalendar%2Faction%2Fcompose&rru=addevent&subject=Meeting&startdt=${encodeURIComponent(new Date(tS).toISOString())}&enddt=${encodeURIComponent(new Date(tE).toISOString())}&body=${encodeURIComponent(txt)}`;
+ const{M,out}=runs(V.score);
+ if(!out.length){$('bnote').textContent='No city is in working hours on this day. It is probably a weekend everywhere; try another date.';$('best').innerHTML=''}
+ else{$('bnote').textContent=M===n?`Windows when all ${n} cities are in working hours, in ${hn} time:`:`No hour fits everyone on this day. These cover ${M} of ${n}, in ${hn} time:`;
+  $('best').innerHTML=out.slice(0,3).map(([i,j])=>{const s0=V.t0+i*H,e0=V.t0+(j+1)*H,miss=V.rows.filter(r=>!r.cells[i].work).map(r=>`${r.c[1]} ${ftime(r.c[3],s0)}${r.cells[i].we?' (weekend)':''}`);return`<li><button type="button" class="bt" data-a="${i}" data-b="${j}"><b class="num">${esc(ftime(ht,s0))} – ${esc(ftime(ht,e0))}</b><span class="sub">${j-i+1} ${j>i?'hours':'hour'}${miss.length?' · outside: '+esc(miss.join(', ')):''}</span></button></li>`}).join('')}
+ const cur=V.score.filter(s=>s===M).length,best=st.week.slice().sort((x,y)=>y.M-x.M||y.hrs-x.hrs)[0];
+ $('bday').textContent=best&&!same(best.d,st.date)&&(best.M>M||(best.M===M&&best.hrs>cur))?`Better day in this week: ${WD[wdOf(best.d)]} ${best.d.d}, with ${best.M} of ${n} cities for ${best.hrs} ${best.hrs>1?'hours':'hour'}.`:'';
+}
+function nextChange(tz,from){const o0=off(tz,from);for(let i=1;i<=400;i++){const t2=from+i*DAY;if(off(tz,t2)!==o0){let lo=t2-DAY,hi=t2;while(hi-lo>MIN){const mid=Math.floor((lo+hi)/2/MIN)*MIN;if(off(tz,mid)===o0)lo=mid;else hi=mid}return{t:hi,o0,o1:off(tz,hi)}}}return null}
+function rel(m){return m===0?'level with':m<0?hm(-m)+' behind':hm(m)+' ahead of'}
+function renderDst(){
+ const now=Math.floor(Date.now()/MIN)*MIN,ht=homeTz(),hn=BY[st.list[0]][1],seen=new Set(),items=[],none=[];
+ for(const k of st.list){const c=BY[k];if(seen.has(c[3]))continue;seen.add(c[3]);const ch=nextChange(c[3],now);if(ch)items.push({c,ch,home:k===st.list[0]});else none.push(c[1])}
+ items.sort((x,y)=>x.ch.t-y.ch.t);
+ $('dst').innerHTML=items.map(({c,ch,home})=>{const d=ch.o1-ch.o0,amt=hm(Math.abs(d)),w=new Date(ch.t+ch.o0*MIN),wh=w.getUTCHours(),wall=st.fmt===24?pad(wh)+':'+pad(w.getUTCMinutes()):((wh%12)||12)+':'+pad(w.getUTCMinutes())+(wh<12?' am':' pm'),soon=ch.t-now<120*DAY,p=parts(c[3],ch.t);
+  let gap;
+  if(home)gap=`This is your home city, so the gap to every city that doesn't change that day moves by ${amt}.`;
+  else{const hb=off(ht,ch.t-MIN),ha=off(ht,ch.t),gb=ch.o0-hb,ga=ch.o1-ha,shift=(ha-hb)-d;gap=gb===ga?`${hn} changes at the same time, so the gap stays the same.`:`Then ${c[1]} is ${rel(ga)} ${hn}, instead of ${hm(Math.abs(gb))}. A recurring meeting set in ${c[1]} time moves ${hm(Math.abs(shift))} ${shift<0?'earlier':'later'} for ${hn}.`}
+  return`<li><div class="dt${soon?' soon':''}">${esc(fd(c[3],ch.t).replace(/^\S+ /,''))}<small>${WD[p.wd]} ${p.y}${soon?' · within 4 months':''}</small></div><div><b>${esc(c[1])} clocks go ${d>0?'forward':'back'} ${amt}</b> at ${wall} local time.<p>${esc(gap)}</p></div></li>`}).join('');
+ $('nodst').textContent=none.length?`No clock changes in the next year: ${none.join(', ')}.`:'';
+}
+function changed(){save();render();renderDst()}
+
+const g=$('grid');
+g.addEventListener('pointerdown',e=>{if(e.pointerType!=='mouse'||e.button!==0)return;const c=e.target.closest('[data-i]');if(!c)return;drag=true;moved=false;st.s=st.e=+c.dataset.i;placeSel();e.preventDefault()});
+addEventListener('pointermove',e=>{if(!drag)return;const el=document.elementFromPoint(e.clientX,e.clientY),c=el&&el.closest?el.closest('#grid [data-i]'):null;if(c&&+c.dataset.i!==st.e){st.e=+c.dataset.i;moved=true;placeSel()}});
+addEventListener('pointerup',()=>{if(!drag)return;drag=false;const a=Math.min(st.s,st.e),b=Math.max(st.s,st.e);st.s=a;st.e=b;placeSel();renderPanels()});
+g.addEventListener('click',e=>{const nm=e.target.closest('.nm');if(nm){openDlg(nm.dataset.k);return}const c=e.target.closest('[data-i]');if(!c)return;if(moved){moved=false;return}st.s=st.e=+c.dataset.i;placeSel();renderPanels()});
+g.addEventListener('keydown',e=>{const f=e.target.closest('.f');if(!f||(e.key!=='ArrowRight'&&e.key!=='ArrowLeft'))return;e.preventDefault();const d=e.key==='ArrowRight'?1:-1;if(e.shiftKey)st.e=Math.max(st.s,Math.min(23,st.e+d));else st.s=st.e=Math.max(0,Math.min(23,+f.dataset.i+d));placeSel();renderPanels();const nf=g.querySelector(`.f[data-i="${e.shiftKey?st.e:st.s}"]`);if(nf)nf.focus()});
+$('days').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;st.date=addDays(st.strip,+b.dataset.o);render()});
+$('prev').onclick=()=>{st.strip=addDays(st.strip,-7);st.date=addDays(st.date,-7);render()};
+$('next').onclick=()=>{st.strip=addDays(st.strip,7);st.date=addDays(st.date,7);render()};
+$('dpick').addEventListener('change',e=>{const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(e.target.value);if(!m)return;st.date={y:+m[1],m:+m[2],d:+m[3]};st.strip=st.date;render()});
+function setFmt(f){st.fmt=f;$('f12').setAttribute('aria-pressed',String(f===12));$('f24').setAttribute('aria-pressed',String(f===24));save();render();renderDst()}
+$('f12').onclick=()=>setFmt(12);$('f24').onclick=()=>setFmt(24);
+$('lm').onclick=()=>{if(st.e>st.s){st.e--;placeSel();renderPanels()}};
+$('lp').onclick=()=>{if(st.e<23){st.e++;placeSel();renderPanels()}};
+$('copy').onclick=async()=>{const b=$('copy'),txt=summary(V.t0+st.s*H,V.t0+(st.e+1)*H);let ok=false;try{await navigator.clipboard.writeText(txt);ok=true}catch(e){try{const ta=document.createElement('textarea');ta.value=txt;document.body.append(ta);ta.select();ok=document.execCommand('copy');ta.remove()}catch(_){}}b.textContent=ok?'Copied':'Copy blocked: select the table';setTimeout(()=>{b.textContent='Copy times'},2000)};
+$('best').addEventListener('click',e=>{const b=e.target.closest('.bt');if(!b)return;st.s=+b.dataset.a;st.e=+b.dataset.b;placeSel();renderPanels();scrollToSel()});
+
+const aq=$('addq'),sg=$('sug');
+function hideSug(){sg.style.display='none';aq.setAttribute('aria-expanded','false')}
+function showSug(){const q=aq.value.trim();if(!q){hideSug();return}sugL=search(q).filter(c=>!st.list.includes(c[0]));sugI=0;const now=Date.now(),ht=homeTz();sg.innerHTML=sugL.length?sugL.map((c,i)=>`<button type="button" role="option" data-k="${c[0]}"${i?'':' class="on"'}><span>${esc(c[1])} <span class="sub">${esc(c[2])}</span></span><span class="num sub">${esc(ftime(c[3],now))} · ${esc(fdiff(off(c[3],now)-off(ht,now)))}</span></button>`).join(''):'<p>No match. Try a city, a country code like PK, or a zone like PST.</p>';sg.style.display='block';aq.setAttribute('aria-expanded','true')}
+function addCity(k){if(!BY[k]||st.list.includes(k))return;if(st.list.length>=12){say('You can compare up to 12 cities.');return}st.list.push(k);aq.value='';hideSug();changed();say(`Added ${BY[k][1]}.`)}
+aq.addEventListener('input',showSug);
+aq.addEventListener('keydown',e=>{if(e.key==='ArrowDown'||e.key==='ArrowUp'){if(!sugL.length)return;e.preventDefault();sugI=(sugI+(e.key==='ArrowDown'?1:-1)+sugL.length)%sugL.length;sg.querySelectorAll('button').forEach((b,i)=>b.classList.toggle('on',i===sugI))}else if(e.key==='Enter'){e.preventDefault();if(sugL[sugI])addCity(sugL[sugI][0])}else if(e.key==='Escape')hideSug()});
+sg.addEventListener('click',e=>{const b=e.target.closest('button');if(b)addCity(b.dataset.k)});
+document.addEventListener('pointerdown',e=>{if(!e.target.closest('.add'))hideSug()});
+
+const WRE=/\b(today|tomorrow|tmrw|yesterday|sunday|sun|monday|mon|tuesday|tues|tue|wednesday|wed|thursday|thurs|thur|thu|friday|fri|saturday|sat)\b/;
+function convert(){
+ const q=$('ask').value.toLowerCase().replace(/\bnoon\b/,'12pm').replace(/\bmidnight\b/,'12am');
+ const m=q.match(/(\d{1,2})(?:[:.](\d{2}))?\s*(a\.?m\.?|p\.?m\.?)?/);
+ if(!m){say('Type a time and a city, like 3pm Dubai.');return}
+ let h=+m[1];const mi=+(m[2]||0),ap=(m[3]||'')[0];if(ap==='p'&&h<12)h+=12;if(ap==='a'&&h===12)h=0;
+ if(h>23||mi>59){say('That is not a valid time.');return}
+ let rest=q.slice(0,m.index)+' '+q.slice(m.index+m[0].length),add=0,wd=-1;
+ const dm=rest.match(WRE);
+ if(dm){const w=dm[1];if(w==='tomorrow'||w==='tmrw')add=1;else if(w==='yesterday')add=-1;else if(w!=='today')wd=WD.findIndex(x=>x.toLowerCase()===w.slice(0,3))}
+ rest=rest.replace(WRE,' ').replace(/\b(at|in|on|time|for|next)\b/g,' ').replace(/[,]/g,' ').replace(/\s+/g,' ').trim();
+ const c=rest?search(rest)[0]:BY[st.list[0]];
+ if(!c){say(`No city found for “${rest}”.`);return}
+ const tz=c[3],tp=parts(tz,Date.now());if(wd>=0)add=(wd-tp.wd+7)%7;
+ const b=addDays({y:tp.y,m:tp.m,d:tp.d},add),t=inst(tz,b.y,b.m,b.d,h,mi),hp=parts(homeTz(),t);
+ st.date={y:hp.y,m:hp.m,d:hp.d};st.strip=st.date;
+ const t0=inst(homeTz(),hp.y,hp.m,hp.d,0,0);st.s=st.e=Math.max(0,Math.min(23,Math.floor((t-t0)/H)));
+ render();scrollToSel();
+ const others=st.list.filter(k=>k!==c[0]).map(k=>`${esc(ftime(BY[k][3],t))} ${esc(BY[k][1])}`);
+ $('res').innerHTML=`<b>${esc(ftime(tz,t))} ${esc(c[1])}</b>, ${esc(fd(tz,t))}${others.length?' = '+others.join(' · '):''}`;
+}
+$('go').onclick=convert;
+$('ask').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();convert()}});
+
+const dlg=$('dlg');
+function hl(h){return st.fmt===24?pad(h%24)+':00':((h%12)||12)+(h%24<12?' am':' pm')}
+function openDlg(k){dk=k;const c=BY[k],cf=cfgOf(k),i=st.list.indexOf(k);$('dt0').textContent=c[1];$('dz').textContent=`${c[3].replace(/_/g,' ')} · ${c[2]}`;
+ $('wa').innerHTML=Array.from({length:24},(_,h)=>`<option value="${h}">${hl(h)}</option>`).join('');
+ $('wb').innerHTML=Array.from({length:24},(_,h)=>`<option value="${h+1}">${h+1===24?'midnight':hl(h+1)}</option>`).join('');
+ $('wa').value=String(cf.a);$('wb').value=String(cf.b);
+ $('wkd').innerHTML=WD.map((w,d)=>`<button type="button" data-d="${d}" aria-pressed="${cf.we.includes(d)}">${w}</button>`).join('');
+ $('dh').hidden=i===0;$('du').hidden=i<2;$('dr').hidden=st.list.length<2;
+ try{dlg.showModal()}catch(e){dlg.setAttribute('open','')}}
+function closeDlg(){try{dlg.close()}catch(e){dlg.removeAttribute('open')}}
+function setCfg(fn){const cf=cfgOf(dk);fn(cf);st.cfg[dk]=cf;changed()}
+$('wa').onchange=()=>setCfg(cf=>{cf.a=+$('wa').value;if(cf.b<=cf.a){cf.b=cf.a+1;$('wb').value=String(cf.b)}});
+$('wb').onchange=()=>setCfg(cf=>{cf.b=+$('wb').value;if(cf.a>=cf.b){cf.a=cf.b-1;$('wa').value=String(cf.a)}});
+$('wkd').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=+b.dataset.d;setCfg(cf=>{cf.we=cf.we.includes(d)?cf.we.filter(x=>x!==d):cf.we.concat(d)});b.setAttribute('aria-pressed',String(cfgOf(dk).we.includes(d)))});
+$('dh').onclick=()=>{st.list=[dk,...st.list.filter(k=>k!==dk)];closeDlg();changed()};
+$('du').onclick=()=>{const i=st.list.indexOf(dk);if(i>1){[st.list[i-1],st.list[i]]=[st.list[i],st.list[i-1]];changed();$('du').hidden=i-1<2}};
+$('dr').onclick=()=>{if(st.list.length<2)return;st.list=st.list.filter(k=>k!==dk);closeDlg();changed()};
+$('done').onclick=closeDlg;
+dlg.addEventListener('click',e=>{if(e.target===dlg)closeDlg()});
+
+addEventListener('hashchange',()=>{const k=codesFrom(location.hash);if(k.length&&k.join('-')!==st.list.join('-')){st.list=k;render();renderDst()}});
+setInterval(()=>{if(!drag&&!dlg.open&&!g.contains(document.activeElement))render()},30000);
+
+let saved={};try{saved=JSON.parse(localStorage.getItem('overlap.v1')||'{}')||{}}catch(e){}
+st.fmt=saved.fmt===24?24:12;
+if(saved.cfg&&typeof saved.cfg==='object')for(const k in saved.cfg){const v=saved.cfg[k];if(BY[k]&&v&&Number.isFinite(v.a)&&Number.isFinite(v.b)&&Array.isArray(v.we))st.cfg[k]={a:v.a,b:v.b,we:v.we.filter(Number.isInteger)}}
+const fh=codesFrom(location.hash),fs=Array.isArray(saved.list)?saved.list.filter(k=>BY[k]).slice(0,12):[];
+st.list=fh.length?fh:fs.length?fs:['khi','dxb','ruh','lon','nyc'];
+$('f12').setAttribute('aria-pressed',String(st.fmt===12));$('f24').setAttribute('aria-pressed',String(st.fmt===24));
+st.date=todayHome();st.strip=st.date;
+{const v=compute(st.date),r=runs(v.score);st.s=st.e=r.out.length?r.out[0][0]:Math.max(0,Math.min(23,Math.floor((Date.now()-v.t0)/H)))}
+render();renderDst();save();
+requestAnimationFrame(scrollToSel);
+}
+</script>
+</body>
+</html>

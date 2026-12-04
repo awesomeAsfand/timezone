@@ -251,7 +251,7 @@ def test_abbreviation_loader_rejects_mixed_shared_and_primary(tmp_path):
 
 
 def test_abbreviation_pairs_loaded():
-    assert AbbreviationPair.objects.count() == 200
+    assert AbbreviationPair.objects.count() == 204
     assert AbbreviationPair.objects.filter(from_slug="pst", to_slug="ist").exists()
     assert AbbreviationPair.objects.filter(from_slug="ist", to_slug="pst").exists()
 

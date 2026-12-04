@@ -1,4 +1,4 @@
-# Zone-abbreviation pair pages (/pst-to-ist/). 100 pairs, both directions. Ranked by
+# Zone-abbreviation pair pages (/pst-to-ist/). 102 pairs, both directions. Ranked by
 # estimated demand; replace with Keyword Planner volumes when available. Approved by Asfand 2026-12-04.
 rank,from,to,corridor
 1,pst,ist,india-us
@@ -201,3 +201,7 @@ rank,from,to,corridor
 198,gmt,aedt,apac-uk
 199,gst,pkt,gulf-pakistan
 200,pkt,gst,gulf-pakistan
+201,ast,ist,gulf-india
+202,ist,ast,gulf-india
+203,ast,pkt,gulf-pakistan
+204,pkt,ast,gulf-pakistan
