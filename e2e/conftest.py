@@ -14,6 +14,17 @@ from django.test.testcases import LiveServerThread
 # calls from such a thread unless told it is safe. Only fixtures here touch the database.
 os.environ.setdefault("DJANGO_ALLOW_ASYNC_UNSAFE", "true")
 
+HERE = os.path.dirname(__file__)
+
+
+def pytest_collection_modifyitems(items):
+    """pytest-django creates the test database only for tests that ask for it. These tests
+    reach the data through the live server, so none would ask, and the fixtures below would
+    write to the database in DATABASE_URL instead: mark them all."""
+    for item in items:
+        if str(item.path).startswith(HERE):
+            item.add_marker(pytest.mark.django_db)
+
 
 @pytest.fixture(scope="session")
 def django_db_setup(django_db_setup, django_db_blocker):
