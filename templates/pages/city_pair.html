@@ -16,55 +16,58 @@
     {% if not f.later %}<li>Neither city changes its clocks in the next 12 months.</li>{% endif %}
   </ul>
 </section>
-
-<section aria-labelledby="tbl-h" class="mt-10">
-  <h2 id="tbl-h" class="text-2xl font-bold">{{ f.a.name }} to {{ f.b.name }} conversion table</h2>
-  <p class="mt-2 text-slate-700 dark:text-slate-300">Every hour of {{ f.today|date:"l j F Y" }} in {{ f.a.name }} ({{ f.a_name.inner }}), with the time in {{ f.b.name }} ({{ f.b_name.inner }}). Office hours are 9:00 am to 5:00 pm.</p>
-  <div class="mt-3 overflow-x-auto">
-  <table class="min-w-full border-collapse text-left tabular-nums">
-    <caption class="sr-only">{{ f.a.name }} time converted to {{ f.b.name }} time</caption>
-    <thead><tr class="border-b border-slate-300 dark:border-slate-700">
-      <th scope="col" class="py-2 pr-4 sm:pr-6">{{ f.a.name }}</th>
-      <th scope="col" class="py-2 pr-4 sm:pr-6">{{ f.b.name }}</th>
-      <th scope="col" class="py-2">In office hours</th>
-    </tr></thead>
-    <tbody>
-    {% for row in f.table %}
-      <tr class="border-b border-slate-200 dark:border-slate-800{% if row.office == 'Both' %} bg-amber-100 dark:bg-amber-950{% endif %}">
-        <th scope="row" class="whitespace-nowrap py-1.5 pr-4 font-normal tabular-nums sm:pr-6">{{ row.a }}</th>
-        <td class="py-1.5 pr-4 sm:pr-6"><span class="whitespace-nowrap tabular-nums">{{ row.b }}</span>{% if row.b_day %} <span class="text-sm text-slate-600 dark:text-slate-400">({{ row.b_day }})</span>{% endif %}</td>
-        <td class="py-1.5">{{ row.office }}</td>
-      </tr>
-    {% endfor %}
-    </tbody>
-  </table>
-  </div>
-</section>
-
-<section aria-labelledby="ov-h" class="mt-10">
-  <h2 id="ov-h" class="text-2xl font-bold">Best time for a meeting</h2>
-  <p class="mt-3">{{ f.overlap.sentence }}</p>
-</section>
-
-<section aria-labelledby="we-h" class="mt-10">
-  <h2 id="we-h" class="text-2xl font-bold">Weekends</h2>
-  <p class="mt-3">{{ f.weekend }}</p>
-</section>
-
-<section aria-labelledby="links-h" class="mt-10">
-  <h2 id="links-h" class="text-2xl font-bold">Related times</h2>
-  <ul class="mt-3 grid gap-x-6 gap-y-1 sm:grid-cols-2">
-    {% if reverse %}<li><a class="inline-block py-1 underline" href="{{ reverse.path }}">{{ f.b.name }} to {{ f.a.name }} time</a></li>{% endif %}
-    {% for p in related %}<li><a class="inline-block py-1 underline" href="{{ p.path }}">{{ p.city.name }} to {{ p.city_b.name }} time</a></li>{% endfor %}
-    {% for key, p in city_pages.items %}<li><a class="inline-block py-1 underline" href="{{ p.path }}">Time in {% if key == f.a.slug %}{{ f.a.name }}{% else %}{{ f.b.name }}{% endif %}</a></li>{% endfor %}
-  </ul>
-</section>
-
-{% include "pages/_qa.html" with qa=f.qa %}
 {% endblock %}
 
 {% block wide %}
+{% comment %}The planner comes straight after the time difference; the table, meeting time,
+weekends, links and questions follow it.{% endcomment %}
 {% include "planner/_planner.html" with planner_title="Plan a meeting" planner_heading="h2" planner_intro="Drag across the hours to pick a slot, add more cities, or type a time like “3pm Dubai tomorrow”." %}
+<div class="mx-auto max-w-6xl px-4 py-8">
+  <section aria-labelledby="tbl-h">
+    <h2 id="tbl-h" class="text-2xl font-bold">{{ f.a.name }} to {{ f.b.name }} conversion table</h2>
+    <p class="mt-2 text-slate-700 dark:text-slate-300">Every hour of {{ f.today|date:"l j F Y" }} in {{ f.a.name }} ({{ f.a_name.inner }}), with the time in {{ f.b.name }} ({{ f.b_name.inner }}). Office hours are 9:00 am to 5:00 pm.</p>
+    <div class="mt-3 overflow-x-auto">
+    <table class="min-w-full border-collapse text-left tabular-nums">
+      <caption class="sr-only">{{ f.a.name }} time converted to {{ f.b.name }} time</caption>
+      <thead><tr class="border-b border-slate-300 dark:border-slate-700">
+        <th scope="col" class="py-2 pr-4 sm:pr-6">{{ f.a.name }}</th>
+        <th scope="col" class="py-2 pr-4 sm:pr-6">{{ f.b.name }}</th>
+        <th scope="col" class="py-2">In office hours</th>
+      </tr></thead>
+      <tbody>
+      {% for row in f.table %}
+        <tr class="border-b border-slate-200 dark:border-slate-800{% if row.office == 'Both' %} bg-amber-100 dark:bg-amber-950{% endif %}">
+          <th scope="row" class="whitespace-nowrap py-1.5 pr-4 font-normal tabular-nums sm:pr-6">{{ row.a }}</th>
+          <td class="py-1.5 pr-4 sm:pr-6"><span class="whitespace-nowrap tabular-nums">{{ row.b }}</span>{% if row.b_day %} <span class="text-sm text-slate-600 dark:text-slate-400">({{ row.b_day }})</span>{% endif %}</td>
+          <td class="py-1.5">{{ row.office }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    </div>
+  </section>
+
+  <section aria-labelledby="ov-h" class="mt-10">
+    <h2 id="ov-h" class="text-2xl font-bold">Best time for a meeting</h2>
+    <p class="mt-3">{{ f.overlap.sentence }}</p>
+  </section>
+
+  <section aria-labelledby="we-h" class="mt-10">
+    <h2 id="we-h" class="text-2xl font-bold">Weekends</h2>
+    <p class="mt-3">{{ f.weekend }}</p>
+  </section>
+
+  <section aria-labelledby="links-h" class="mt-10">
+    <h2 id="links-h" class="text-2xl font-bold">Related times</h2>
+    <ul class="mt-3 grid gap-x-6 gap-y-1 sm:grid-cols-2">
+      {% if reverse %}<li><a class="inline-block py-1 underline" href="{{ reverse.path }}">{{ f.b.name }} to {{ f.a.name }} time</a></li>{% endif %}
+      {% for p in related %}<li><a class="inline-block py-1 underline" href="{{ p.path }}">{{ p.city.name }} to {{ p.city_b.name }} time</a></li>{% endfor %}
+      {% for key, p in city_pages.items %}<li><a class="inline-block py-1 underline" href="{{ p.path }}">Time in {% if key == f.a.slug %}{{ f.a.name }}{% else %}{{ f.b.name }}{% endif %}</a></li>{% endfor %}
+    </ul>
+  </section>
+
+  {% include "pages/_qa.html" with qa=f.qa %}
+</div>
 {% endblock %}
 
 {% block head %}<link rel="modulepreload" href="{% static 'js/planner/main.js' %}">{% endblock %}

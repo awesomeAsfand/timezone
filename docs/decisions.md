@@ -296,3 +296,6 @@ Every package and the reason it is here.
   search version, release and tzdata version). Browsers keep API answers for an hour; without
   the version, a visitor who searched "GMT" before the zone rows existed kept getting the old
   answer from their browser cache.
+- **City-pair pages put the planner near the top** (Asfand, 5 December 2026): heading,
+  answer, clocks and the time difference first, then "Plan a meeting", then the conversion
+  table, best meeting time, weekends, related links and the questions.

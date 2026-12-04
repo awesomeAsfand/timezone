@@ -220,3 +220,19 @@ def test_a_new_release_does_not_serve_the_old_cache(client, settings):
 
     settings.RELEASE = "two"
     assert "2 January 2027" in html_of(client, "/about/")
+
+
+def test_pair_page_puts_the_planner_after_the_time_difference(client):
+    html = html_of(client, "/london-to-new-york/")
+    order = [
+        'id="gap-h"',
+        'id="pl-h1"',
+        'id="tbl-h"',
+        'id="ov-h"',
+        'id="we-h"',
+        'id="links-h"',
+        'id="qa-h"',
+    ]
+    positions = [html.index(marker) for marker in order]
+    assert positions == sorted(positions)
+    assert html.index('id="qa-h"') < html.index("</main>")
