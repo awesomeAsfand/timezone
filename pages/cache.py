@@ -31,7 +31,8 @@ def bump_pages_version() -> None:
 
 
 def page_key(path: str) -> str:
-    return f"page:{settings.RELEASE}:{pages_version()}:{search_version()}:{tzdata_version()}:{path}"
+    # search_version() includes the release, so a deploy starts a fresh page cache too.
+    return f"page:{pages_version()}:{search_version()}:{tzdata_version()}:{path}"
 
 
 def seconds_until(expires: datetime | None, now: datetime | None = None) -> int:

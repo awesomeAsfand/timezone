@@ -57,6 +57,15 @@ class ZoneAbbreviation(models.Model):
         return self.name
 
     @property
+    def utc_label(self) -> str:
+        """'UTC−8', or '' for a generic meaning (ET), which has no single offset."""
+        from .timemath import format_offset_short
+
+        if self.utc_offset_minutes is None:
+            return ""
+        return format_offset_short(self.utc_offset_minutes)
+
+    @property
     def label(self) -> str:
         """How an ambiguous meaning is written on pages: 'AST (UTC−4) – Atlantic'."""
         from .timemath import format_offset_short

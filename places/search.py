@@ -7,8 +7,9 @@ PostgreSQL's unaccent() is not used, because it cannot back an index directly.
 
 import hashlib
 import math
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
+from django.conf import settings
 from django.contrib.postgres.search import TrigramWordSimilarity
 from django.core.cache import cache
 from django.db import connection, transaction
@@ -58,8 +59,10 @@ UTC_PAYLOAD = {
 }
 
 
-def search_version() -> int:
-    return cache.get_or_set(VERSION_KEY, 1, timeout=None)
+def search_version() -> str:
+    """Part of every cached search, lookup and table key: the data version (bumped by each
+    import) and the release, so a deploy never serves results built by older code."""
+    return f"{settings.RELEASE}.{cache.get_or_set(VERSION_KEY, 1, timeout=None)}"
 
 
 def bump_search_version() -> None:
@@ -181,10 +184,13 @@ def _zone_city(tz: str) -> City | None:
 
 
 def abbreviation_hits(query: str) -> list[dict]:
-    """A typed zone abbreviation ("pst", "gmt", "ist") as the city that stands for it, with
-    the meaning it was read as: Los Angeles "via" "PST (UTC−8) – Pacific". An
-    abbreviation with one primary meaning gives that meaning; a shared one (AST) gives all."""
+    """A typed zone abbreviation ("pst", "gmt", "ist"): the zone itself as a row (PST, a
+    fixed UTC−8), then the city that stands for it, labelled with whether it keeps that
+    offset all year. An abbreviation with one primary meaning gives that meaning; a shared
+    one (AST) gives all."""
+    from zones import timemath
     from zones.models import ZoneAbbreviation
+    from zones.rows import rows_for
 
     q = normalize_query(query).replace(" ", "")
     if not 2 <= len(q) <= 5:
@@ -192,15 +198,25 @@ def abbreviation_hits(query: str) -> list[dict]:
     meanings = list(ZoneAbbreviation.objects.filter(slug=q).order_by("utc_offset_minutes"))
     primary = [m for m in meanings if m.is_primary]
     meanings = primary or [m for m in meanings if m.is_shared]
+    if not meanings:
+        return []
+    if meanings[0].zone == UTC_PAYLOAD["timezone"]:
+        return [{**UTC_PAYLOAD, "via": meanings[0].label}]
 
     rules = weekend_rules()
-    hits = []
+    hits = list(rows_for(q))
+    now = timezone.now()
     for meaning in meanings:
-        via = meaning.label  # "PST (UTC−8) – Pacific", "AST (UTC−4) – Atlantic"
-        if meaning.zone == UTC_PAYLOAD["timezone"]:
-            hits.append({**UTC_PAYLOAD, "via": via})
-        elif city := _zone_city(meaning.zone):
-            hits.append({**city_payload(city, rules), "via": via})
+        city = _zone_city(meaning.zone)
+        if city is None:
+            continue
+        if meaning.kind == "generic":
+            via = f"City · on {meaning.abbr} ({meaning.name})"
+        else:
+            steady = not timemath.transitions_between(meaning.zone, now, now + timedelta(days=366))
+            when = "all year" if steady else "part of the year"
+            via = f"City · on {meaning.abbr} ({meaning.utc_label}) {when}"
+        hits.append({**city_payload(city, rules), "via": via})
     return hits
 
 
@@ -233,6 +249,10 @@ def cities_by_slug(slugs: list[str]) -> list[dict]:
         for c in City.objects.filter(slug__in=slugs).select_related("country", "region")
     }
     found[UTC_SLUG] = UTC_PAYLOAD
+    if any(s.startswith("tz-") for s in slugs):
+        from zones.rows import zone_rows
+
+        found |= zone_rows()
     return [found[s] for s in slugs if s in found]
 
 

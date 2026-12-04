@@ -60,15 +60,32 @@ def test_add_a_city(page, errors):
     assert errors == []
 
 
-def test_add_a_city_by_zone_abbreviation(page):
+def test_add_a_time_zone_by_abbreviation(page, errors):
     open_planner(page, "london")
 
     page.fill("#pl-addq", "PST")
-    option = page.locator("#pl-sug [role=option]").first
-    expect(option).to_contain_text("PST (UTC−8) – Pacific")
-    option.click()
+    options = page.locator("#pl-sug [role=option]")
+    expect(options.nth(0)).to_contain_text("Time zone · Pacific Standard Time, always UTC−8")
+    expect(options.nth(1)).to_contain_text("Los Angeles")
+    options.nth(0).click()
 
-    expect_rows(page, ["London", "Los Angeles"])
+    expect_rows(page, ["London", "PST"])
+    assert page.evaluate("() => location.hash") == "#london,tz-pst"
+    # PST is UTC−8 all year: 8 hours behind London in winter, 7 in summer (BST).
+    expect(page.locator("#pl-grid .nm").nth(1)).to_contain_text(re.compile(r"−[78]h"))
+
+    page.fill("#pl-addq", "PST")  # PST is on the list now, so only its city is offered
+    page.locator("#pl-sug [role=option]", has_text="Los Angeles").click()
+    expect_rows(page, ["London", "PST", "Los Angeles"])
+    assert errors == []
+
+
+def test_date_box_opens_a_calendar_and_stays_visible_in_dark_mode(page):
+    page.emulate_media(color_scheme="dark")
+    open_planner(page, "london")
+    box = page.locator("#pl-dpick")
+    assert box.evaluate("(el) => getComputedStyle(el).colorScheme") == "light"
+    assert box.get_attribute("type") == "date"
 
 
 def test_drag_to_select_a_slot(page):

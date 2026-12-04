@@ -152,7 +152,7 @@ It uses three JSON endpoints, none of them indexed:
 
 | Endpoint | Returns |
 | --- | --- |
-| `GET /api/cities/?q=nyc` | Matching cities with their time zone and weekend days. Zone abbreviations ("pst") return the zone's top city with the meaning used. |
+| `GET /api/cities/?q=nyc` | Matching cities with their time zone and weekend days. A zone abbreviation ("pst") returns the zone itself as a row (`tz-pst`, always UTC−8), then its top city. |
 | `GET /api/cities/lookup/?slugs=london,dubai&tz=Asia/Karachi` | Those cities in order, and the city to start from for a visitor's time zone |
 | `GET /api/zones/?tz=Asia/Karachi,Europe/London&from=2026-12-01&to=2027-12-31` | Each zone's offset and clock changes in that range (at most 800 days), from the server's tzdata |
 

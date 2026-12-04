@@ -5,10 +5,13 @@ import re
 import uuid
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
+from types import SimpleNamespace
 
 from django.conf import settings
 
 from places.models import City
+from zones.rows import PREFIX as ROW_PREFIX
+from zones.rows import zone_rows
 from zones.timemath import zone
 
 from .facts import fmt_time
@@ -72,11 +75,28 @@ def clean_title(raw: str | None) -> str:
     return (text or DEFAULT_TITLE)[:TITLE_MAX]
 
 
-def parse_cities(raw: str | None) -> list[City]:
-    """Known cities for the slugs in c=, in order; unknown slugs are left out."""
+@dataclass
+class ZoneRow:
+    """A time zone row (PST, tz-pst) where a city would be: see zones/rows.py."""
+
+    slug: str
+    name: str
+    timezone: str
+    about: str
+
+    @property
+    def country(self):  # templates write "name, country"
+        return SimpleNamespace(name=self.about)
+
+
+def parse_cities(raw: str | None) -> list:
+    """Known cities and zone rows for the slugs in c=, in order; unknown slugs are left out."""
     slugs = [s for s in dict.fromkeys((raw or "").lower().split(",")) if SLUG_RE.match(s)]
     slugs = slugs[:MAX_CITIES]
     found = {c.slug: c for c in City.objects.filter(slug__in=slugs).select_related("country")}
+    if any(s.startswith(ROW_PREFIX) for s in slugs):
+        for slug, row in zone_rows().items():
+            found[slug] = ZoneRow(slug, row["name"], row["timezone"], row["country"])
     return [found[s] for s in slugs if s in found]
 
 

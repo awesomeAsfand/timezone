@@ -472,6 +472,14 @@ async function shiftWeek(n) {
 }
 $("pl-prev").addEventListener("click", () => shiftWeek(-7));
 $("pl-next").addEventListener("click", () => shiftWeek(7));
+// A click anywhere in the date box opens the calendar, not only on its small icon.
+$("pl-dpick").addEventListener("click", (e) => {
+  try {
+    e.target.showPicker();
+  } catch {
+    // Older browsers: the icon still opens it.
+  }
+});
 $("pl-dpick").addEventListener("change", async (e) => {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(e.target.value);
   if (!m || +m[1] < 1971 || +m[1] > 2099) return;

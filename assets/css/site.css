@@ -56,6 +56,9 @@
   & .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
   & .top input { min-height: 44px; padding: 0 12px; border: 0; border-radius: 10px; background: #fff; color: #141726; font-size: 16px; width: 100%; }
   & .top input::placeholder { color: #5d6178; }
+  /* The date box is white in both themes, so its calendar button must stay dark. */
+  & .top .dp { color-scheme: light; width: auto; cursor: pointer; }
+  & .top .dp::-webkit-calendar-picker-indicator { cursor: pointer; opacity: 1; }
   & .top .btn { background: transparent; color: #fff; border-color: rgb(255 255 255 / 0.35); }
   & .top .btn:hover { border-color: #fff; }
   & .top .go { background: var(--work); color: #2b1f00; border-color: var(--work); font-weight: 600; }

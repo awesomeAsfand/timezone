@@ -98,17 +98,22 @@ def results(client, q):
     return client.get("/api/cities/", {"q": q}).json()["results"]
 
 
-def test_abbreviation_gives_its_city(client):
-    first = results(client, "PST")[0]
-    assert (first["slug"], first["via"]) == ("los-angeles", "PST (UTC−8) – Pacific")
-    assert results(client, "gmt")[0]["slug"] == "london"
+def test_abbreviation_gives_the_zone_then_its_city(client):
+    found = [(r["slug"], r["via"]) for r in results(client, "PST")[:2]]
+    assert found == [
+        ("tz-pst", "Time zone · Pacific Standard Time, always UTC−8"),
+        ("los-angeles", "City · on PST (UTC−8) part of the year"),
+    ]
+    assert [r["slug"] for r in results(client, "gmt")[:2]] == ["tz-gmt", "london"]
 
 
 def test_shared_abbreviation_gives_every_meaning(client):
     found = [(r["timezone"], r["via"]) for r in results(client, "ast") if "via" in r]
     assert found == [
-        ("America/Halifax", "AST (UTC−4) – Atlantic"),
-        ("Asia/Riyadh", "AST (UTC+3) – Arabia"),
+        ("Etc/GMT+4", "Time zone · Atlantic Standard Time, always UTC−4"),
+        ("Etc/GMT-3", "Time zone · Arabia Standard Time, always UTC+3"),
+        ("America/Halifax", "City · on AST (UTC−4) part of the year"),
+        ("Asia/Riyadh", "City · on AST (UTC+3) all year"),
     ]
 
 
