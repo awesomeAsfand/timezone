@@ -217,6 +217,39 @@ def test_ambiguous_abbreviations_have_one_primary():
     assert ZoneAbbreviation.objects.get(slug="bst", is_primary=True).name == "British Summer Time"
 
 
+def test_ast_meanings_are_shared_and_labelled():
+    ast = ZoneAbbreviation.objects.filter(slug="ast").order_by("utc_offset_minutes")
+    assert [a.label for a in ast] == ["AST (UTC−4) – Atlantic", "AST (UTC+3) – Arabia"]
+    assert all(a.is_shared and not a.is_primary for a in ast)
+
+
+@pytest.mark.parametrize(
+    ("slug", "name", "label"),
+    [
+        ("ist", "India Standard Time", "IST (UTC+5:30) – India"),
+        ("ist", "Irish Standard Time", "IST (UTC+1) – Irish"),
+        ("bst", "British Summer Time", "BST (UTC+1) – British"),
+        ("cst", "China Standard Time", "CST (UTC+8) – China"),
+        ("nst", "Newfoundland Standard Time", "NST (UTC−3:30) – Newfoundland"),
+        ("et", "Eastern Time", "ET – Eastern"),
+    ],
+)
+def test_abbreviation_labels(slug, name, label):
+    assert ZoneAbbreviation.objects.get(slug=slug, name=name).label == label
+
+
+def test_abbreviation_loader_rejects_mixed_shared_and_primary(tmp_path):
+    bad = tmp_path / "abbr.csv"
+    bad.write_text(
+        "abbr,name,kind,utc_offset,zone,primary,used_in,notes\n"
+        "AST,Atlantic Standard Time,standard,-04:00,America/Halifax,yes,,\n"
+        "AST,Arabia Standard Time,standard,+03:00,Asia/Riyadh,shared,,\n",
+        encoding="utf-8",
+    )
+    with pytest.raises(DataError, match="mixes shared"):
+        load_abbreviations(bad)
+
+
 def test_abbreviation_pairs_loaded():
     assert AbbreviationPair.objects.count() == 200
     assert AbbreviationPair.objects.filter(from_slug="pst", to_slug="ist").exists()

@@ -1,7 +1,7 @@
 # Weekend days by country, and by region where a region differs.
 # status: verified = matches the cited source; default = Saturday-Sunday, not
 # individually checked; needs_review = sources conflict or the rule changed recently.
-# Review every quarter and log the check in docs/data-log.md.
+# Approved by Asfand 2026-12-04. Review every quarter and log the check in docs/data-log.md.
 country_code,country,region_code,region_name,weekend,status,source_url,checked_on,notes
 AD,Andorra,,,"sat,sun",default,https://en.wikipedia.org/wiki/Workweek_and_weekend,2026-12-04,
 AE,United Arab Emirates,,,"sat,sun",verified,https://u.ae/en/information-and-services/jobs/Sector-of-employment/working-in-uae-government-sector/working-hours-in-the-public-sector,2026-12-04,Since January 2022. Federal government works a half day on Friday; some private employers keep other weekends. Sharjah has its own row.

@@ -1,6 +1,7 @@
 # Data sources
 
-Where every dataset comes from, how it was built, and what needs Asfand's review. Each table
+Where every dataset comes from and how it was built. Asfand approved all the tables on
+4 December 2026. Each table
 in `data/` is loaded by `python manage.py load_tables` (part of `make import-data`).
 
 ## 1. Cities: GeoNames
@@ -29,7 +30,7 @@ expected values; the planner's JavaScript must pass the same file in Phase 3).
 Still to do (Asfand): subscribe the project's email address to the
 [tz-announce](https://lists.iana.org/postorius/lists/tz-announce.iana.org/) mailing list.
 
-## 3. Weekend days: `data/weekends.csv` (needs review)
+## 3. Weekend days: `data/weekends.csv` (approved 4 December 2026)
 
 No single authoritative dataset exists, so the table was built by hand on 4 December 2026:
 one row per country (252), plus rows for regions that differ (5).
@@ -40,7 +41,7 @@ one row per country (252), plus rows for regions that differ (5).
 | `default` | 226 | Saturday–Sunday, not checked one by one. Source: Wikipedia's "Workweek and weekend". |
 | `needs_review` | 9 | Sources conflict or the rule changed recently. |
 
-**Rows that need a decision:**
+**Rows flagged as uncertain** (approved as they stand; recheck at each quarterly review):
 
 | Place | Table says | Why it is flagged |
 | --- | --- | --- |
@@ -70,11 +71,14 @@ the other links in the file's `source_url` column.
 
 Review every quarter; log each check in `docs/data-log.md`.
 
-## 4. Zone abbreviations: `data/abbreviations.csv` and `data/abbreviation_pairs.csv` (needs review)
+## 4. Zone abbreviations: `data/abbreviations.csv` and `data/abbreviation_pairs.csv` (approved 4 December 2026)
 
 73 meanings of 64 abbreviations. Every offset is checked against tzdata when the file loads,
 so a wrong offset stops the load. Ambiguous abbreviations have one **primary** meaning,
-used on their pair pages; the others go in a disambiguation block:
+used on their pair pages; the others go in a disambiguation block. AST has no primary: both meanings are **shared**, so its pages show
+both conversions side by side. Every ambiguous meaning is labelled the same way on pages:
+"IST (UTC+5:30) – India", "AST (UTC−4) – Atlantic".
+
 
 | Abbreviation | Primary | Also |
 | --- | --- | --- |
@@ -84,13 +88,13 @@ used on their pair pages; the others go in a disambiguation block:
 | BST | British Summer Time (+1) | Bangladesh Standard Time (+6) |
 | PST | Pacific Standard Time (−8) | Philippine Standard Time (+8) |
 | GST | Gulf Standard Time (+4) | South Georgia Time (−2) |
-| AST | Atlantic Standard Time (−4) | Arabia Standard Time (+3): **decide which is primary** |
+| AST | *None: both shared* | AST (UTC−4) – Atlantic and AST (UTC+3) – Arabia, shown side by side |
 
 The pairs file lists 100 pairs in both directions (200 pages), ranked by estimated demand
 around the India–US, US-internal, US–UK/Europe, US–Asia-Pacific and Gulf–South Asia
 corridors. Replace the ranks with Keyword Planner volumes when available.
 
-## 5. Top cities: `data/top_cities.csv` (needs review)
+## 5. Top cities: `data/top_cities.csv` (approved 4 December 2026)
 
 300 cities get city pages; the first 100 (with a `pair_rank`) also get city-pair pages
 (100 × 99 = 9,900).
@@ -120,7 +124,7 @@ show GeoNames' names unless a display-name column is added in Phase 4; say if yo
 **Short codes** (for slot links like `?c=khi,lon,nyc`) are left empty for now; Phase 5 will
 propose them. Until then slot links can use slugs.
 
-## 6. Wave 1: `data/wave1.csv` (needs approval)
+## 6. Wave 1: `data/wave1.csv` (approved 4 December 2026)
 
 148 pages: 8 static, the top 40 city pages, 35 city pairs in both directions (70 pages) and
 15 zone pairs in both directions (30 pages). Every city in a wave-1 pair also has its

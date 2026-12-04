@@ -93,3 +93,12 @@ Every package and the reason it is here.
 - **Short codes for slot links are deferred to Phase 5**; slot links can use slugs until then.
 - **Phase 6 note:** the `places` migration creates the `pg_trgm` extension, so the production
   database user must own the database (the default with the official PostgreSQL image).
+
+## Data review (4 December 2026)
+
+- Asfand approved the weekend table, abbreviations, abbreviation pairs, top cities and the
+  wave-1 list as proposed.
+- **AST has two equal meanings**, not a primary one: AST (UTC−4) – Atlantic and AST (UTC+3) –
+  Arabia. In `data/abbreviations.csv` both rows are marked `shared`; pages with AST show both
+  conversions side by side. Every ambiguous meaning uses the same label style on pages
+  (`ZoneAbbreviation.label`).

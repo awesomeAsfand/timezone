@@ -5,6 +5,7 @@ typo cannot reach a page.
 """
 
 import re
+from collections import defaultdict
 from datetime import UTC, datetime
 
 from django.db import transaction
@@ -15,6 +16,7 @@ from .models import AbbreviationPair, ZoneAbbreviation
 from .timemath import offset_minutes, zone
 
 KINDS = {"standard", "daylight", "generic", "fixed"}
+PRIMARY_VALUES = {"yes", "no", "shared"}
 OFFSET_RE = re.compile(r"^([+-])(\d{2}):(\d{2})$")
 
 
@@ -84,24 +86,41 @@ def load_abbreviations(path, year: int | None = None) -> LoadResult:
                 "utc_offset_minutes": offset,
                 "zone": tz,
                 "is_primary": False,  # set below, after every row is in
+                "is_shared": False,
                 "used_in": row["used_in"].strip(),
                 "notes": row["notes"].strip(),
             },
         )
-        keep.append((item, row["primary"].strip().lower() in {"yes", "true", "1"}))
+        role = row["primary"].strip().lower()
+        if role not in PRIMARY_VALUES:
+            raise DataError(f"{where}: primary must be one of {sorted(PRIMARY_VALUES)}")
+        keep.append((item, role))
         result.loaded += 1
 
     ZoneAbbreviation.objects.exclude(pk__in=[i.pk for i, _ in keep]).delete()
-    primaries = {}
-    for item, primary in keep:
-        if primary:
-            if item.slug in primaries:
-                raise DataError(f"{path.name}: {item.abbr} has more than one primary meaning")
-            primaries[item.slug] = item.pk
-    for slug in {i.slug for i, _ in keep}:
-        if slug not in primaries:
+
+    # Each abbreviation has exactly one primary meaning, or all its meanings are shared
+    # (shown side by side, each labelled with its offset: AST).
+    roles = defaultdict(list)
+    for item, role in keep:
+        roles[item.slug].append((item, role))
+    primary_ids, shared_ids = [], []
+    for slug, items in roles.items():
+        found = {role for _, role in items}
+        if "shared" in found:
+            if found != {"shared"}:
+                raise DataError(
+                    f"{path.name}: {slug.upper()} mixes shared and other meanings; "
+                    "mark every meaning shared, or exactly one primary"
+                )
+            shared_ids += [item.pk for item, _ in items]
+            continue
+        primaries = [item.pk for item, role in items if role == "yes"]
+        if len(primaries) != 1:
             raise DataError(f"{path.name}: {slug.upper()} needs exactly one row marked primary")
-    ZoneAbbreviation.objects.filter(pk__in=primaries.values()).update(is_primary=True)
+        primary_ids += primaries
+    ZoneAbbreviation.objects.filter(pk__in=primary_ids).update(is_primary=True)
+    ZoneAbbreviation.objects.filter(pk__in=shared_ids).update(is_shared=True)
     return result
 
 

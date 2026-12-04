@@ -1,9 +1,10 @@
-# Time zone abbreviations. One row per meaning; ambiguous abbreviations (IST, CST, BST, AST,
-# PST, GST, CDT) have one primary meaning (used on their pair pages) and the others appear in
-# a disambiguation block. kind: standard/daylight = a fixed offset that some zone uses for part
+# Time zone abbreviations. One row per meaning. primary: yes = the meaning used on the
+# abbreviation's pair pages (IST, CST, BST, PST, GST, CDT), with the others in a disambiguation
+# block; shared = no meaning wins, pages show every meaning side by side, labelled with its
+# offset: AST (UTC−4) – Atlantic, AST (UTC+3) – Arabia. kind: standard/daylight = a fixed offset that some zone uses for part
 # or all of the year; generic = follows the zone through clock changes (ET, PT); fixed = UTC.
 # The loader checks every offset against tzdata. Names follow common English usage; tzdata
-# itself prints numeric offsets (+04) for many of these zones. Needs review.
+# itself prints numeric offsets (+04) for many of these zones. Approved by Asfand 2026-12-04.
 abbr,name,kind,utc_offset,zone,primary,used_in,notes
 UTC,Coordinated Universal Time,fixed,+00:00,Etc/UTC,yes,Worldwide reference,
 GMT,Greenwich Mean Time,standard,+00:00,Europe/London,yes,"UK and Ireland in winter; Iceland and West Africa all year",
@@ -21,8 +22,8 @@ EET,Eastern European Time,standard,+02:00,Europe/Athens,yes,"Greece, Finland, Ro
 EEST,Eastern European Summer Time,daylight,+03:00,Europe/Athens,yes,"Greece, Finland, Romania, Ukraine in summer",
 MSK,Moscow Standard Time,standard,+03:00,Europe/Moscow,yes,Moscow and western Russia,
 TRT,Turkey Time,standard,+03:00,Europe/Istanbul,yes,Turkey,
-AST,Atlantic Standard Time,standard,-04:00,America/Halifax,yes,"Atlantic Canada in winter; Puerto Rico and the eastern Caribbean all year","Primary meaning needs review: AST is also widely used for Arabia Standard Time."
-AST,Arabia Standard Time,standard,+03:00,Asia/Riyadh,no,"Saudi Arabia, Qatar, Kuwait, Bahrain, Iraq",
+AST,Atlantic Standard Time,standard,-04:00,America/Halifax,shared,"Atlantic Canada in winter; Puerto Rico and the eastern Caribbean all year","Shown with Arabia Standard Time as AST (UTC−4) – Atlantic."
+AST,Arabia Standard Time,standard,+03:00,Asia/Riyadh,shared,"Saudi Arabia, Qatar, Kuwait, Bahrain, Iraq","Shown with Atlantic Standard Time as AST (UTC+3) – Arabia."
 ADT,Atlantic Daylight Time,daylight,-03:00,America/Halifax,yes,Atlantic Canada in summer,
 GST,Gulf Standard Time,standard,+04:00,Asia/Dubai,yes,"United Arab Emirates, Oman",
 GST,South Georgia Time,standard,-02:00,Atlantic/South_Georgia,no,South Georgia and the South Sandwich Islands,
