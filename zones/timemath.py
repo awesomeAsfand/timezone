@@ -141,3 +141,43 @@ def next_transition(tz: str, after: datetime, horizon_days: int = 400) -> Transi
 def gap_minutes(tz_from: str, tz_to: str, instant: datetime) -> int:
     """How far ahead tz_to is of tz_from at an instant (negative if behind)."""
     return offset_minutes(tz_to, instant) - offset_minutes(tz_from, instant)
+
+
+def tzdata_version() -> str:
+    """The IANA release the server uses, such as '2026f' (from the pinned tzdata package)."""
+    import tzdata
+
+    return tzdata.IANA_VERSION
+
+
+@lru_cache(maxsize=1)
+def zone_names() -> frozenset[str]:
+    from zoneinfo import available_timezones
+
+    return frozenset(available_timezones())
+
+
+def year_transitions(tz: str, year: int) -> list[Transition]:
+    """Every clock change of a zone in one calendar year (UTC), cached per tzdata release.
+
+    The result for a past or future year never changes until tzdata does, so it is kept
+    without expiry; the cache key carries the tzdata version.
+    """
+    from django.core.cache import cache
+
+    key = f"zone-year:{tzdata_version()}:{tz}:{year}"
+    found = cache.get(key)
+    if found is None:
+        found = transitions(
+            tz, datetime(year, 1, 1, tzinfo=UTC), datetime(year + 1, 1, 1, tzinfo=UTC)
+        )
+        cache.set(key, found, timeout=None)
+    return found
+
+
+def transitions_between(tz: str, start: datetime, end: datetime) -> list[Transition]:
+    """Clock changes in [start, end), assembled from the cached years."""
+    found = []
+    for year in range(start.astimezone(UTC).year, end.astimezone(UTC).year + 1):
+        found.extend(t for t in year_transitions(tz, year) if start <= t.instant < end)
+    return found

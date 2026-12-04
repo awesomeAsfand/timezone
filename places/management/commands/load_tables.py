@@ -4,6 +4,7 @@ from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 
 from places.loaders import DataError, load_top_cities, load_weekends
+from places.search import bump_search_version
 from places.slugs import assign_slugs
 from zones.loaders import load_abbreviation_pairs, load_abbreviations
 
@@ -45,4 +46,5 @@ class Command(BaseCommand):
             raise CommandError(str(exc)) from exc
 
         self.stdout.write(f"Slugs assigned: {assign_slugs()}")
+        bump_search_version()  # cached search results carry ranks, weekends and abbreviations
         self.stdout.write(self.style.SUCCESS("Done."))

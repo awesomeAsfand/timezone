@@ -1,8 +1,15 @@
 {% extends "base.html" %}
+{% load static %}
 
+{% block title %}{{ SITE_NAME }}: world clock and meeting planner{% endblock %}
+{# Indexing rules for every page arrive with Phase 4 (pages and SEO). #}
 {% block meta %}<meta name="robots" content="noindex">{% endblock %}
+{% block head %}<link rel="modulepreload" href="{% static 'js/planner/main.js' %}">{% endblock %}
 
-{% block content %}
-<h1 class="text-3xl font-bold">World clock and meeting planner</h1>
-<p class="mt-4 text-slate-700 dark:text-slate-300">The planner arrives in Phase 3.</p>
+{% block main %}
+<main id="main">
+  {% include "planner/_planner.html" with planner_title="World clock and meeting planner" %}
+</main>
 {% endblock %}
+
+{% block scripts %}<script type="module" src="{% static 'js/planner/main.js' %}"></script>{% endblock %}

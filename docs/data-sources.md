@@ -25,7 +25,10 @@ carries (Bombay finds Mumbai, Cologne finds Köln), up to 40 per city. The separ
 Python's `zoneinfo` with the `tzdata` package pinned in `requirements/base.txt` (2026.6 on
 4 December 2026). Dependabot proposes updates weekly; each merge rebuilds and deploys.
 Code: `zones/timemath.py`, tested against `tests/fixtures/time_cases.json` (hand-written
-expected values; the planner's JavaScript must pass the same file in Phase 3).
+expected values; the planner's JavaScript passes the same file in the browser tests).
+`PYTHONTZPATH` is empty in every image and in CI, so `zoneinfo` uses this package rather
+than the operating system's zone files. The planner gets its offsets from the server through
+`/api/zones/`, which reports the release in use (`2026f`).
 
 Still to do (Asfand): subscribe the project's email address to the
 [tz-announce](https://lists.iana.org/postorius/lists/tz-announce.iana.org/) mailing list.

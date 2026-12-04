@@ -4,7 +4,7 @@ World clock, time zone converter and meeting planner, built with Django, Postgre
 and Docker. The full brief is in [BRIEF.md](BRIEF.md); choices and their reasons are in
 [docs/decisions.md](docs/decisions.md).
 
-Status: **Phase 2 (data) done and the data tables approved. Phase 3 (planner) next.** Sections marked *(coming)* are filled in by later phases.
+Status: **Phase 3 (planner) done. Phase 4 (pages and SEO) next.** Sections marked *(coming)* are filled in by later phases.
 
 ## What you need
 
@@ -59,7 +59,7 @@ Settings come from `.env.example`. To change one locally, copy it to `.env` and 
 | `make import-sample` | `docker compose run --rm web python manage.py import_data --sample` | The same, with the 150-city sample in `data/sample/` |
 | `make load-tables` | `docker compose run --rm web python manage.py load_tables` | Reload the tables in `data/` after editing one |
 | `make check-search` | `docker compose run --rm web python manage.py check_search` | After a full import: check that 37 known searches rank the right city first |
-| `make e2e` | *(coming in Phase 3)* | Browser tests |
+| `make e2e` | `docker compose --profile e2e run --rm --build e2e pytest e2e -p no:cacheprovider` | Browser tests in a headless Chromium (the first run builds the image, a few minutes) |
 
 To wipe the local database and start fresh: `docker compose down -v`, then `make up`.
 
@@ -76,7 +76,7 @@ monitoring all use it.
 
 `.github/workflows/ci.yml` runs on every pull request and on pushes to `main` and
 `staging`: lint, migration check, tests against PostgreSQL, Django's production
-deploy checks, a vulnerability audit, and a production image build. Dependabot
+deploy checks, a vulnerability audit, the browser tests, and a production image build. Dependabot
 (`.github/dependabot.yml`) proposes weekly updates, including `tzdata` (time zone rules).
 
 ## Project layout
@@ -85,15 +85,17 @@ deploy checks, a vulnerability audit, and a production image build. Dependabot
 config/            settings (base, local, test, production), URLs, WSGI
   env.py           reads settings from environment variables
 accounts/          the custom user model (staff only at launch)
-core/              health check, home page, rate limiting
+core/              health check, home and planner pages, rate limiting
 places/            countries, regions, cities, weekends, importers, city search API
-zones/             time maths (timemath.py), zone abbreviations
+zones/             time maths (timemath.py), zone abbreviations, /api/zones/
 data/              reviewed data tables (CSV) and the 150-city sample
 templates/         Django templates
 assets/css/        Tailwind source; built into static/css/site.css
+static/js/planner/ the meeting planner (plain ES modules, no build step)
 static/            static files (built CSS is not committed)
 tests/             pytest tests; tests/fixtures/time_cases.json is shared with the planner
-requirements/      base.txt (runtime), dev.txt (tests and tools)
+e2e/               browser tests (Playwright): planner, accessibility, the shared fixture in JS
+requirements/      base.txt (runtime), dev.txt (tests and tools), e2e.txt (browser tests)
 docs/              decisions and logs
 ```
 
@@ -127,6 +129,27 @@ closest matches first. It ignores accents, tolerates typos, matches alternate na
 Ranking mixes text similarity, population, exact-name matches, the hand-picked top cities
 and typed qualifiers ("portland maine"). After changing it, run `make check-search` on the
 full import; the cases are in `tests/fixtures/search_cases.json`.
+
+## The meeting planner
+
+`/meeting-planner/` (and, for now, the home page) shows the planner. Its code is in
+`static/js/planner/`, its HTML in `templates/planner/_planner.html`, its styles in
+`assets/css/site.css` under `.pl`. The city list lives in the address
+(`/meeting-planner/#karachi,london,new-york`) and in the browser's local storage, with the
+clock format and any city's changed hours or weekend days.
+
+It uses three JSON endpoints, none of them indexed:
+
+| Endpoint | Returns |
+| --- | --- |
+| `GET /api/cities/?q=nyc` | Matching cities with their time zone and weekend days. Zone abbreviations ("pst") return the zone's top city with the meaning used. |
+| `GET /api/cities/lookup/?slugs=london,dubai&tz=Asia/Karachi` | Those cities in order, and the city to start from for a visitor's time zone |
+| `GET /api/zones/?tz=Asia/Karachi,Europe/London&from=2026-12-01&to=2027-12-31` | Each zone's offset and clock changes in that range (at most 800 days), from the server's tzdata |
+
+The planner trusts `/api/zones/` over the browser's own rules, and says under the planner
+which it used. **Testing a change:** `make test` for the Python side, then `make e2e`, which
+also runs the planner's JavaScript against `tests/fixtures/time_cases.json`. After editing
+the planner, look at it in light and dark mode and at phone width.
 
 ## Deploy *(coming in Phase 6)*
 

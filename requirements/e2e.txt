@@ -1,0 +1,5 @@
+# Browser tests (make e2e): Playwright drives a headless Chromium against a live server.
+-r dev.txt
+playwright==1.65.3
+pytest-playwright==0.10.0
+axe-playwright-python==0.1.10

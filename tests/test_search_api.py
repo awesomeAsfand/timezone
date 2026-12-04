@@ -80,3 +80,72 @@ def test_api_rate_limit():
     assert codes == [200, 200, 200, 429]
     other = limited(factory.get("/api/cities/", {"q": "dubai"}, HTTP_X_REAL_IP="203.0.113.10"))
     assert other.status_code == 200
+
+
+# --- short names, zone abbreviations, weekends and lookups (the planner's needs)
+
+
+def test_short_alternate_names_match_whole():
+    assert search_cities("nyc")[0].slug == "new-york"
+    assert search_cities("la")[0].slug == "los-angeles"
+
+
+def test_long_alternate_names_get_no_bonus():
+    assert names("karchi")[0] == "Karachi"  # Qarshi's alternate names include "Karchi"
+
+
+def results(client, q):
+    return client.get("/api/cities/", {"q": q}).json()["results"]
+
+
+def test_abbreviation_gives_its_city(client):
+    first = results(client, "PST")[0]
+    assert (first["slug"], first["via"]) == ("los-angeles", "PST (UTC−8) – Pacific")
+    assert results(client, "gmt")[0]["slug"] == "london"
+
+
+def test_shared_abbreviation_gives_every_meaning(client):
+    found = [(r["timezone"], r["via"]) for r in results(client, "ast") if "via" in r]
+    assert found == [
+        ("America/Halifax", "AST (UTC−4) – Atlantic"),
+        ("Asia/Riyadh", "AST (UTC+3) – Arabia"),
+    ]
+
+
+def test_utc_is_a_row(client):
+    first = results(client, "utc")[0]
+    assert (first["slug"], first["timezone"], first["weekend"]) == ("utc", "Etc/UTC", [6, 7])
+
+
+def test_payload_carries_weekend(client):
+    assert results(client, "riyadh")[0]["weekend"] == [5, 6]
+    assert results(client, "sharjah")[0]["weekend"] == [5, 6, 7]  # region rule
+    assert results(client, "london")[0]["weekend"] == [6, 7]
+
+
+def test_lookup_keeps_order_and_drops_unknown(client):
+    response = client.get("/api/cities/lookup/", {"slugs": "riyadh,nope,utc,london,BAD!"})
+
+    assert response.status_code == 200
+    assert response["X-Robots-Tag"] == "noindex"
+    data = response.json()
+    assert [c["slug"] for c in data["results"]] == ["riyadh", "utc", "london"]
+    assert data["tz_city"] is None
+
+
+@pytest.mark.parametrize(
+    ("tz", "slug"),
+    [
+        ("Asia/Karachi", "karachi"),
+        ("Europe/London", "london"),
+        ("Asia/Calcutta", "mumbai"),  # an old name no city uses: same offsets stand in
+        ("UTC", "utc"),
+    ],
+)
+def test_lookup_city_for_timezone(client, tz, slug):
+    data = client.get("/api/cities/lookup/", {"tz": tz}).json()
+    assert data["tz_city"]["slug"] == slug
+
+
+def test_lookup_unknown_timezone(client):
+    assert client.get("/api/cities/lookup/", {"tz": "Mars/Olympus"}).json()["tz_city"] is None

@@ -1,0 +1,285 @@
+"""The planner in a real browser: loading, adding cities, selecting slots, typed times,
+city settings, saved state, small screens, accessibility and the time-data fallback."""
+
+import json
+import re
+from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
+
+import pytest
+from axe_playwright_python.sync_playwright import Axe
+from playwright.sync_api import expect
+
+PLANNER = "/meeting-planner/"
+
+
+def open_planner(page, cities=""):
+    page.goto(PLANNER + (f"#{cities}" if cities else ""))
+    expect(page.locator("#planner")).to_have_attribute("data-ready", "true")
+
+
+def row_names(page):
+    return page.locator("#pl-grid .nm b").all_inner_texts()
+
+
+def expect_rows(page, names):
+    expect(page.locator("#pl-grid .nm b")).to_have_text(names)
+
+
+def test_planner_loads(page, errors):
+    open_planner(page, "london,new-york,dubai")
+
+    assert row_names(page) == ["London", "New York City", "Dubai"]
+    expect(page.locator("#pl-grid [role=gridcell]")).to_have_count(3 * 24)
+    expect(page.locator("#pl-src")).to_contain_text("IANA time zone database, version 20")
+    expect(page.locator("#pl-best li").first).to_be_visible()
+    assert errors == []
+
+
+def test_home_city_follows_the_visitors_time_zone(browser, base_url):
+    context = browser.new_context(base_url=base_url, timezone_id="Asia/Karachi")
+    page = context.new_page()
+    open_planner(page)
+
+    assert row_names(page)[0] == "Karachi"
+    assert len(row_names(page)) == 5
+    context.close()
+
+
+def test_add_a_city(page, errors):
+    open_planner(page, "london,dubai")
+
+    page.fill("#pl-addq", "tokyo")
+    option = page.locator("#pl-sug [role=option]").first
+    expect(option).to_contain_text("Tokyo")
+    expect(page.locator("#pl-addq")).to_have_attribute("aria-expanded", "true")
+    page.press("#pl-addq", "Enter")
+
+    expect_rows(page, ["London", "Dubai", "Tokyo"])
+    assert page.evaluate("location.hash") == "#london,dubai,tokyo"
+    assert errors == []
+
+
+def test_add_a_city_by_zone_abbreviation(page):
+    open_planner(page, "london")
+
+    page.fill("#pl-addq", "PST")
+    option = page.locator("#pl-sug [role=option]").first
+    expect(option).to_contain_text("PST (UTC−8) – Pacific")
+    option.click()
+
+    expect_rows(page, ["London", "Los Angeles"])
+
+
+def test_drag_to_select_a_slot(page):
+    open_planner(page, "london,new-york")
+
+    start = page.locator('#pl-grid .c[data-r="1"][data-i="13"]').bounding_box()
+    end = page.locator('#pl-grid .c[data-r="1"][data-i="15"]').bounding_box()
+    page.mouse.move(start["x"] + 5, start["y"] + 5)
+    page.mouse.down()
+    page.mouse.move(end["x"] + 10, end["y"] + 5, steps=5)
+    page.mouse.up()
+
+    expect(page.locator("#pl-slen")).to_have_text("3 h")
+    expect(page.locator("#pl-stitle")).to_contain_text("1:00 pm – 4:00 pm London time")
+    expect(page.locator('#pl-grid [role=gridcell][aria-selected="true"]')).to_have_count(2 * 3)
+
+
+def test_grid_works_by_keyboard(page):
+    open_planner(page, "london,new-york")
+
+    page.locator('#pl-grid .c[data-r="1"][data-i="9"]').click()
+    page.keyboard.press("ArrowRight")
+    expect(page.locator("#pl-stitle")).to_contain_text("10:00 am – 11:00 am London")
+    page.keyboard.press("Shift+ArrowRight")
+    page.keyboard.press("Shift+ArrowRight")
+    expect(page.locator("#pl-slen")).to_have_text("3 h")
+    page.keyboard.press("ArrowDown")  # to New York's row: focus moves, selection stays
+    focused = page.evaluate(
+        "document.activeElement.dataset.r + ':' + document.activeElement.dataset.c"
+    )
+    assert focused == "2:13"
+    expect(page.locator("#pl-slen")).to_have_text("3 h")
+
+    # Only one grid cell is in the tab order (roving tabindex).
+    expect(page.locator('#pl-grid [tabindex="0"]')).to_have_count(1)
+    page.keyboard.press("Home")
+    expect(page.locator(":focus")).to_contain_text("New York City")
+    page.keyboard.press("Enter")
+    expect(page.locator("#pl-dlg")).to_be_visible()
+
+
+def london_time_of(hour, place_tz, days_ahead):
+    place = ZoneInfo(place_tz)
+    day = datetime.now(place).date() + timedelta(days=days_ahead)
+    london = datetime(day.year, day.month, day.day, hour, tzinfo=place).astimezone(
+        ZoneInfo("Europe/London")
+    )
+    return f"{london.hour % 12 or 12}:{london.minute:02d} {'am' if london.hour < 12 else 'pm'}"
+
+
+def test_typed_time_selects_the_slot(page):
+    open_planner(page, "london,dubai")
+
+    page.fill("#pl-ask", "3pm Dubai tomorrow")
+    page.press("#pl-ask", "Enter")
+
+    expect(page.locator("#pl-res")).to_contain_text("3:00 pm Dubai")
+    expect(page.locator("#pl-stitle")).to_contain_text(london_time_of(15, "Asia/Dubai", 1))
+
+
+def test_typed_time_adds_an_unlisted_city(page):
+    open_planner(page, "london")
+
+    page.fill("#pl-ask", "noon NYC")
+    page.press("#pl-ask", "Enter")
+
+    expect(page.locator("#pl-res")).to_contain_text("12:00 pm New York City")
+    expect_rows(page, ["London", "New York City"])
+
+
+def test_typed_time_explains_bad_input(page):
+    open_planner(page, "london")
+
+    page.fill("#pl-ask", "hello")
+    page.press("#pl-ask", "Enter")
+    expect(page.locator("#pl-res")).to_have_text("Type a time and a city, like 3pm Dubai.")
+
+    page.fill("#pl-ask", "3pm Xqzzyville")
+    page.press("#pl-ask", "Enter")
+    expect(page.locator("#pl-res")).to_contain_text("No city found")
+
+
+def expect_weekend_cells(page, row, count):
+    expect(page.locator(f'#pl-grid .c.we[data-r="{row}"]')).to_have_count(count)
+
+
+def test_weekends_come_from_the_approved_table_and_can_be_changed(page):
+    open_planner(page, "london,riyadh")
+    page.fill("#pl-dpick", "2027-01-15")  # a Friday
+    page.dispatch_event("#pl-dpick", "change")
+    expect(page.locator("#pl-stitle")).to_contain_text("Fri 15 Jan")
+
+    expect_weekend_cells(page, 1, 0)  # London: Saturday-Sunday
+    expect_weekend_cells(page, 2, 24)  # Riyadh: Friday-Saturday
+
+    page.locator("#pl-grid .nm").first.click()
+    expect(page.locator("#pl-wnote")).to_contain_text("Usual weekend in United Kingdom: Sat, Sun")
+    page.locator('#pl-wkd button[data-d="5"]').click()
+    page.locator("#pl-done").click()
+    expect_weekend_cells(page, 1, 24)
+
+    page.reload()  # the change is kept in this browser
+    expect(page.locator("#planner")).to_have_attribute("data-ready", "true")
+    page.fill("#pl-dpick", "2027-01-15")
+    page.dispatch_event("#pl-dpick", "change")
+    expect(page.locator("#pl-stitle")).to_contain_text("Fri 15 Jan")
+    expect_weekend_cells(page, 1, 24)
+
+
+def test_city_settings_reorder_and_remove(page):
+    open_planner(page, "london,dubai,tokyo")
+
+    page.locator("#pl-grid .nm").nth(2).click()  # Tokyo
+    page.locator("#pl-dh").click()  # make home
+    expect_rows(page, ["Tokyo", "London", "Dubai"])
+    page.locator("#pl-grid .nm").nth(2).click()  # Dubai
+    page.locator("#pl-dr").click()
+    expect_rows(page, ["Tokyo", "London"])
+    assert page.evaluate("location.hash") == "#tokyo,london"
+
+
+def test_address_and_storage_restore_the_list(page):
+    open_planner(page, "riyadh,karachi")
+    page.locator("#pl-f24").click()
+
+    page.goto(PLANNER)  # no list in the address: local storage has it
+    expect(page.locator("#planner")).to_have_attribute("data-ready", "true")
+    expect_rows(page, ["Riyadh", "Karachi"])
+    expect(page.locator("#pl-f24")).to_have_attribute("aria-pressed", "true")
+
+    page.evaluate("location.hash = '#sydney,london'")  # a pasted link
+    expect_rows(page, ["Sydney", "London"])
+
+
+def test_no_horizontal_overflow_on_a_phone(page):
+    page.set_viewport_size({"width": 375, "height": 800})
+    open_planner(page, "london,new-york,dubai,tokyo")
+
+    assert page.evaluate("document.documentElement.scrollWidth") <= 375
+    # The grid scrolls inside its own box instead.
+    assert page.evaluate("document.getElementById('pl-sc').scrollWidth") > 375
+
+
+def test_server_rules_win_over_the_browser(page):
+    """Pretend the server knows of a rule change the browser does not (Karachi moving to
+    UTC+6): the planner must follow the server."""
+
+    def patched(route):
+        data = route.fetch().json()
+        if "Asia/Karachi" in data["zones"]:
+            data["zones"]["Asia/Karachi"] = {"offset": 360, "transitions": []}
+        route.fulfill(json=data)
+
+    page.route("**/api/zones/**", patched)
+    open_planner(page, "london,karachi")
+
+    expect(page.locator("#pl-grid .nm .sub").nth(1)).to_contain_text("+6h")
+
+
+def test_falls_back_to_browser_rules(page, errors):
+    page.route("**/api/zones/**", lambda route: route.abort())
+    open_planner(page, "london,karachi")
+
+    expect(page.locator("#pl-src")).to_contain_text("browser's time zone rules")
+    expect(page.locator("#pl-grid [role=gridcell]")).to_have_count(48)
+    assert [e for e in errors if "Failed to load resource" not in e] == []
+
+
+@pytest.mark.parametrize("scheme", ["light", "dark"])
+@pytest.mark.parametrize("url", ["/", PLANNER])
+def test_accessibility_scan(page, url, scheme):
+    page.emulate_media(color_scheme=scheme)
+    page.goto(url + "#london,riyadh,karachi")
+    expect(page.locator("#planner")).to_have_attribute("data-ready", "true")
+
+    results = Axe().run(page)
+
+    assert results.violations_count == 0, json.dumps(
+        [
+            {"id": v["id"], "nodes": [n["target"] for n in v["nodes"]][:5]}
+            for v in results.response["violations"]
+        ],
+        indent=1,
+    )
+
+
+def test_settings_dialog_accessibility(page):
+    open_planner(page, "london,riyadh")
+    page.locator("#pl-grid .nm").first.click()
+    expect(page.locator("#pl-dlg")).to_be_visible()
+
+    results = Axe().run(page)
+    assert results.violations_count == 0, results.generate_report()
+    page.keyboard.press("Escape")
+    expect(page.locator("#pl-dlg")).to_be_hidden()
+
+
+def test_touch_targets_are_at_least_44px(page):
+    open_planner(page, "london,new-york")
+    small = page.evaluate(
+        """() => [...document.querySelectorAll(
+            '#planner button, #planner input, #planner select, #planner a, #pl-grid [data-c]')]
+          .filter((el) => el.offsetParent !== null)
+          .map((el) => ({id: el.id || el.className || el.tagName, r: el.getBoundingClientRect()}))
+          .filter((x) => x.r.width < 44 || x.r.height < 44)
+          .map((x) => `${x.id} ${Math.round(x.r.width)}x${Math.round(x.r.height)}`)"""
+    )
+    assert small == []
+
+
+def test_api_answers_are_never_indexed(page):
+    response = page.request.get("/api/zones/?tz=Asia/Karachi&from=2026-12-01&to=2027-01-01")
+    assert response.headers["x-robots-tag"] == "noindex"
+    assert re.match(r"^\d{4}[a-z]$", response.json()["tzdata"])

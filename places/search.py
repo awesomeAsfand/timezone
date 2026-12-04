@@ -7,13 +7,17 @@ PostgreSQL's unaccent() is not used, because it cannot back an index directly.
 
 import hashlib
 import math
+from datetime import UTC, datetime
 
 from django.contrib.postgres.search import TrigramWordSimilarity
 from django.core.cache import cache
 from django.db import connection, transaction
+from django.db.models import F, Q
+from django.utils import timezone
 
 from .models import City
-from .text import normalize_query
+from .text import fold, normalize_query
+from .weekends import weekend_from_rules, weekend_rules
 
 MIN_QUERY_LENGTH = 2
 MAX_QUERY_LENGTH = 80
@@ -32,6 +36,26 @@ EXACT_BONUS = 0.3
 PREFIX_BONUS = 0.15
 TOP_CITY_BONUS = 0.25
 QUALIFIER_BONUS = 0.6
+# Short alternate names ("nyc", "la", "kl") are matched whole and count like an exact name.
+# Longer ones are left to the fuzzy step: as a bonus they would put Qarshi, whose alternate
+# names include "Karchi", above Karachi.
+ALIAS_MAX_LENGTH = 3
+
+# The UTC row of the planner. Not a city: no page, Saturday-Sunday weekend.
+UTC_SLUG = "utc"
+UTC_PAYLOAD = {
+    "id": 0,
+    "slug": UTC_SLUG,
+    "name": "UTC",
+    "region": "",
+    "country": "Coordinated Universal Time",
+    "country_code": "",
+    "timezone": "Etc/UTC",
+    "population": 0,
+    "lat": None,
+    "lon": None,
+    "weekend": [6, 7],
+}
 
 
 def search_version() -> int:
@@ -65,9 +89,21 @@ def _score(city: City, q: str) -> float:
             bonus = EXACT_BONUS + QUALIFIER_BONUS
     elif name.startswith(q):
         bonus = PREFIX_BONUS
+    elif len(q) <= ALIAS_MAX_LENGTH and _is_alias(city, q):
+        bonus = EXACT_BONUS  # a whole alternate name: "nyc" is New York City
     if city.page_rank is not None:  # hand-picked in data/top_cities.csv
         bonus += TOP_CITY_BONUS
     return city.similarity + POPULATION_WEIGHT * math.log10(city.population + 1) + bonus
+
+
+def _is_alias(city: City, q: str) -> bool:
+    """Whether q is one of the city's alternate names (not its region or country)."""
+    if q not in city.search_text.split(" | "):
+        return False
+    others = {fold(city.country.name)}
+    if city.region_id:
+        others.update({fold(city.region.name), fold(city.region.ascii_name)})
+    return q not in others
 
 
 def search_cities(query: str, limit: int = DEFAULT_LIMIT) -> list[City]:
@@ -82,9 +118,18 @@ def search_cities(query: str, limit: int = DEFAULT_LIMIT) -> list[City]:
         .order_by("-population")
         .values_list("pk", flat=True)[:PREFIX_CANDIDATES]
     )
-    # 2. Fuzzy matches on every stored name, through the trigram index. The threshold is
+    # 3. Fuzzy matches on every stored name, through the trigram index. The threshold is
     #    lowered for this query only, so two-word typos ("new yrok") still match. Queries
     #    under four letters are still being typed: prefixes serve them better, and faster.
+    # 2. Short alternate names typed whole ("nyc", "la"), through the same trigram index.
+    if len(q) <= ALIAS_MAX_LENGTH:
+        candidates.update(
+            City.objects.filter(
+                Q(search_text__contains=f"| {q} |") | Q(search_text__endswith=f"| {q}")
+            )
+            .order_by("-population")
+            .values_list("pk", flat=True)[:PREFIX_CANDIDATES]
+        )
     if len(q) >= FUZZY_MIN_LENGTH:
         with transaction.atomic(), connection.cursor() as cursor:
             cursor.execute(
@@ -108,7 +153,8 @@ def search_cities(query: str, limit: int = DEFAULT_LIMIT) -> list[City]:
     return sorted(cities, key=lambda c: (-_score(c, q), -c.population))[:limit]
 
 
-def city_payload(city: City) -> dict:
+def city_payload(city: City, rules: dict | None = None) -> dict:
+    rules = weekend_rules() if rules is None else rules
     return {
         "id": city.geonameid,
         "slug": city.slug,
@@ -120,7 +166,42 @@ def city_payload(city: City) -> dict:
         "population": city.population,
         "lat": float(city.latitude),
         "lon": float(city.longitude),
+        "weekend": list(weekend_from_rules(rules, city.country_id, city.region_id)),
     }
+
+
+def _zone_city(tz: str) -> City | None:
+    """The city that stands for a zone: its highest-ranked top city, else its biggest."""
+    return (
+        City.objects.filter(timezone=tz)
+        .select_related("country", "region")
+        .order_by(F("page_rank").asc(nulls_last=True), "-population")
+        .first()
+    )
+
+
+def abbreviation_hits(query: str) -> list[dict]:
+    """A typed zone abbreviation ("pst", "gmt", "ist") as the city that stands for it, with
+    the meaning it was read as: Los Angeles "via" "PST (UTC−8) – Pacific". An
+    abbreviation with one primary meaning gives that meaning; a shared one (AST) gives all."""
+    from zones.models import ZoneAbbreviation
+
+    q = normalize_query(query).replace(" ", "")
+    if not 2 <= len(q) <= 5:
+        return []
+    meanings = list(ZoneAbbreviation.objects.filter(slug=q).order_by("utc_offset_minutes"))
+    primary = [m for m in meanings if m.is_primary]
+    meanings = primary or [m for m in meanings if m.is_shared]
+
+    rules = weekend_rules()
+    hits = []
+    for meaning in meanings:
+        via = meaning.label  # "PST (UTC−8) – Pacific", "AST (UTC−4) – Atlantic"
+        if meaning.zone == UTC_PAYLOAD["timezone"]:
+            hits.append({**UTC_PAYLOAD, "via": via})
+        elif city := _zone_city(meaning.zone):
+            hits.append({**city_payload(city, rules), "via": via})
+    return hits
 
 
 def cached_search(query: str, limit: int = DEFAULT_LIMIT) -> list[dict]:
@@ -129,6 +210,64 @@ def cached_search(query: str, limit: int = DEFAULT_LIMIT) -> list[dict]:
     key = f"city-search:{search_version()}:{limit}:{digest}"
     results = cache.get(key)
     if results is None:
-        results = [city_payload(c) for c in search_cities(query, limit)]
+        hits = abbreviation_hits(query)
+        rules = weekend_rules()
+        seen = {hit["id"] for hit in hits}
+        results = hits + [
+            city_payload(c, rules) for c in search_cities(query, limit) if c.geonameid not in seen
+        ]
+        results = results[:limit]
         cache.set(key, results, CACHE_SECONDS)
     return results
+
+
+MAX_LOOKUP = 12
+
+
+def cities_by_slug(slugs: list[str]) -> list[dict]:
+    """Payloads for the given slugs, in the given order; unknown slugs are left out."""
+    slugs = list(dict.fromkeys(slugs))[:MAX_LOOKUP]
+    rules = weekend_rules()
+    found = {
+        c.slug: city_payload(c, rules)
+        for c in City.objects.filter(slug__in=slugs).select_related("country", "region")
+    }
+    found[UTC_SLUG] = UTC_PAYLOAD
+    return [found[s] for s in slugs if s in found]
+
+
+def city_for_timezone(tz: str) -> dict | None:
+    """The city to start the planner from for a visitor's time zone.
+
+    A browser can report an old name for a zone ("Asia/Calcutta", "Europe/Kiev") that no
+    city uses. Then the top city with the same offsets in January and July stands in."""
+    from zones import timemath
+
+    if tz in ("UTC", "Etc/UTC", "Etc/GMT"):
+        return UTC_PAYLOAD
+    if tz not in timemath.zone_names():
+        return None
+    key = f"tz-city:{search_version()}:{tz}"
+    payload = cache.get(key)
+    if payload is None:
+        city = _zone_city(tz)
+        if city is None:
+            year = timezone.now().year
+            probes = [datetime(year, 1, 15, tzinfo=UTC), datetime(year, 7, 15, tzinfo=UTC)]
+            want = [timemath.offset_minutes(tz, t) for t in probes]
+            tops = (
+                City.objects.filter(page_rank__isnull=False)
+                .select_related("country", "region")
+                .order_by("page_rank")
+            )
+            city = next(
+                (
+                    c
+                    for c in tops
+                    if [timemath.offset_minutes(c.timezone, t) for t in probes] == want
+                ),
+                None,
+            )
+        payload = city_payload(city) if city else {}
+        cache.set(key, payload, CACHE_SECONDS)
+    return payload or None

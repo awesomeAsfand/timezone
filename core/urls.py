@@ -6,4 +6,5 @@ app_name = "core"
 
 urlpatterns = [
     path("", views.home, name="home"),
+    path("meeting-planner/", views.meeting_planner, name="meeting_planner"),
 ]

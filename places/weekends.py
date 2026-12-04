@@ -43,3 +43,28 @@ def is_weekend(day: date, weekend_days, override=None) -> bool:
     """Whether a local date falls on a weekend; a per-city override wins."""
     days = override if override is not None else weekend_days
     return day.isoweekday() in days
+
+
+def weekend_rules() -> dict:
+    """Every rule as {(country_code, region_id or None): (days...)}, cached until the next
+    import or table load (the key follows the search version, which both bump)."""
+    from django.core.cache import cache
+
+    from .search import search_version
+
+    key = f"weekend-rules:{search_version()}"
+    rules = cache.get(key)
+    if rules is None:
+        rules = {
+            (rule.country_id, rule.region_id): tuple(rule.days)
+            for rule in WeekendRule.objects.all()
+        }
+        cache.set(key, rules, 24 * 3600)
+    return rules
+
+
+def weekend_from_rules(rules: dict, country_code: str, region_id) -> tuple[int, ...]:
+    """Same answer as weekend_for, from a preloaded rules dict (no query per city)."""
+    if region_id is not None and (country_code, region_id) in rules:
+        return rules[(country_code, region_id)]
+    return rules.get((country_code, None), DEFAULT_WEEKEND)

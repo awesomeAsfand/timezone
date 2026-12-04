@@ -57,7 +57,7 @@ test:
 	$(RUN) pytest
 
 e2e:
-	@echo "The browser tests arrive in Phase 3."
+	$(COMPOSE) --profile e2e run --rm --build e2e pytest e2e -p no:cacheprovider
 
 lint:
 	$(RUN_NODEPS) ruff check .

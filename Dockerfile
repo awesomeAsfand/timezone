@@ -4,6 +4,7 @@
 #   tailwind   - the standalone Tailwind CLI (no Node.js); builds the CSS, and is the
 #                local "css" watcher service
 #   dev        - local development (Django's dev server, test and lint tools)
+#   e2e        - dev plus Playwright and a headless Chromium, for the browser tests
 #   production - Gunicorn, built CSS and collected static files, non-root user
 
 ARG PYTHON_VERSION=3.13
@@ -41,7 +42,10 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PIP_NO_CACHE_DIR=1 \
     PIP_DISABLE_PIP_VERSION_CHECK=1 \
     VIRTUAL_ENV=/opt/venv \
-    PATH=/opt/venv/bin:$PATH
+    PATH=/opt/venv/bin:$PATH \
+    PYTHONTZPATH=
+# An empty PYTHONTZPATH makes zoneinfo read the tzdata package pinned in
+# requirements/base.txt, not the operating system's zone files, whose version drifts.
 
 FROM python-base AS builder
 RUN python -m venv /opt/venv
@@ -51,6 +55,10 @@ RUN pip install -r /tmp/requirements/base.txt
 FROM builder AS builder-dev
 COPY requirements/dev.txt /tmp/requirements/dev.txt
 RUN pip install -r /tmp/requirements/dev.txt
+
+FROM builder-dev AS builder-e2e
+COPY requirements/e2e.txt /tmp/requirements/e2e.txt
+RUN pip install -r /tmp/requirements/e2e.txt
 
 FROM python-base AS runtime-base
 RUN groupadd --system app \
@@ -70,6 +78,21 @@ COPY --from=builder-dev /opt/venv /opt/venv
 COPY --chown=app:app . .
 USER app
 CMD ["python", "manage.py", "runserver", "0.0.0.0:8000"]
+
+# --------------------------------------------------------------------------------- e2e
+FROM runtime-base AS e2e
+COPY --from=builder-e2e /opt/venv /opt/venv
+ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
+# Playwright's bundled Node.js needs libatomic1 before it can install anything else.
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends libatomic1 \
+ && playwright install --with-deps --only-shell chromium \
+ && chmod -R a+rX /ms-playwright \
+ && rm -rf /var/lib/apt/lists/*
+COPY --chown=app:app . .
+COPY --from=tailwind --chown=app:app /app/static/css/site.css ./static/css/site.css
+USER app
+CMD ["pytest", "e2e"]
 
 # -------------------------------------------------------------------------- production
 FROM runtime-base AS production

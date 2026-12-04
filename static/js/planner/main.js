@@ -1,0 +1,818 @@
+// The meeting planner: one row per city, 24 hour cells aligned to the home city (the first
+// row). Ported from reference/overlap-prototype.html. The page's HTML holds every heading
+// and explanation; this module draws the grid and panels into it.
+
+import { fetchZones, lookupCities, searchCities } from "./api.js";
+import { parseTyped, targetDate } from "./parse.js";
+import { DEFAULT_HOURS, bestWindows, betterDay, computeDay, daySummary, status } from "./plan.js";
+import { MAX_CITIES, hashFor, load, save, slugsFromHash } from "./store.js";
+import {
+  DAY, H, MIN, MON, WD, addDays, clock, covers, dateLabel, dayMs, diffLabel, hm, isoWeekday,
+  loadZones, nextChange, offset, pad, parts, sameDay, timeAt, toInstant, today,
+} from "./time.js";
+
+const root = document.getElementById("planner");
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch]);
+const json = (id) => {
+  const el = $(id);
+  return el ? JSON.parse(el.textContent) : null;
+};
+
+const st = {
+  list: [], // city slugs; the first is home
+  cities: {}, // slug -> city from the API
+  cfg: {}, // slug -> {a, b, we}: only cities whose settings were changed
+  fmt: 12,
+  date: null, // the day shown, in the home city: {y, m, d}
+  strip: null, // first day of the 7-day strip
+  s: 9, // selected hours s..e (cell indexes)
+  e: 9,
+  week: [],
+  focus: { r: 1, c: 1 }, // the grid position that takes Tab (roving tabindex)
+  tzdata: "",
+  usingBrowser: false,
+};
+let V = null; // the day on screen: computeDay(...)
+let drag = false;
+let moved = false;
+let dk = null; // city open in the settings dialog
+
+// ------------------------------------------------------------------ helpers
+
+function track(name, params = {}) {
+  // GA4 is wired up in Phase 5, behind the consent banner; until then this does nothing.
+  if (typeof window.gtag === "function") window.gtag("event", name, params);
+}
+
+function say(html) {
+  $("pl-res").innerHTML = html;
+}
+
+const city = (k) => st.cities[k];
+const homeKey = () => st.list[0];
+const homeTz = () => city(homeKey()).timezone;
+const homeName = () => city(homeKey()).name;
+
+function cfgOf(k) {
+  const c = city(k);
+  return st.cfg[k] || { ...DEFAULT_HOURS, we: (c.weekend || [6, 7]).slice() };
+}
+
+function rows() {
+  return st.list.map((k) => ({ key: k, name: city(k).name, tz: city(k).timezone, cfg: cfgOf(k) }));
+}
+
+function place(c) {
+  return [c.region, c.country].filter(Boolean).join(", ");
+}
+
+function remember() {
+  save(st);
+  const h = hashFor(st.list);
+  if (location.hash !== h) history.replaceState(null, "", h);
+}
+
+// ------------------------------------------------------------- zone data
+
+/** Fetch the server's offsets for every zone on screen, unless already loaded. */
+async function ensureZones() {
+  const tzs = [...new Set(st.list.map((k) => city(k).timezone))];
+  const now = Date.now();
+  const grid = [dayMs(st.strip) - 2 * DAY, dayMs(st.strip) + 9 * DAY];
+  const changes = [now - 2 * DAY, now + 402 * DAY];
+  const from = Math.min(grid[0], changes[0]);
+  const to = Math.max(grid[1], changes[1]);
+  const windows = to - from <= 790 * DAY ? [[from, to]] : [grid, changes];
+  for (const [a, b] of windows) {
+    const missing = tzs.filter((tz) => !covers(tz, a, b));
+    if (!missing.length) continue;
+    try {
+      const data = await fetchZones(missing, a, b);
+      loadZones(data);
+      st.tzdata = data.tzdata;
+      st.usingBrowser = false;
+    } catch (err) {
+      console.warn("Zone data unavailable; using the browser's time zone rules.", err);
+      st.usingBrowser = true;
+    }
+  }
+  renderSource();
+}
+
+function renderSource() {
+  $("pl-src").textContent = st.usingBrowser
+    ? "Times are from your browser's time zone rules, because the server could not be reached."
+    : st.tzdata
+      ? `Times are from the IANA time zone database, version ${st.tzdata}.`
+      : "";
+}
+
+// ------------------------------------------------------------------- grid
+
+function cellText(x) {
+  const p = x.p;
+  if (x.nd) return `<b>${WD[p.wd]}</b><span>${p.d}</span>`;
+  if (st.fmt === 24) return `<b>${pad(p.h)}</b><span>${p.mi ? ":" + pad(p.mi) : "&nbsp;"}</span>`;
+  return `<b>${p.h % 12 || 12}${p.mi ? ":" + pad(p.mi) : ""}</b><span>${p.h < 12 ? "am" : "pm"}</span>`;
+}
+
+const SHADE = { w: "working hours", n: "night", t: "early or evening", d: "daytime" };
+
+function render() {
+  V = computeDay(rows(), st.date, homeTz());
+  const n = st.list.length;
+  const ht = homeTz();
+  const hn = homeName();
+  const now = Date.now();
+  const grid = $("pl-grid");
+  const hadFocus = grid.contains(document.activeElement);
+  const tab = (r, c) => (st.focus.r === r && st.focus.c === c ? "0" : "-1");
+
+  grid.setAttribute("aria-label", `Hours of ${dateLabel({ ...st.date, wd: isoWeekday(st.date) })} in ${hn} time`);
+  grid.setAttribute("aria-rowcount", String(n + 1));
+  let h = `<div role="row" class="rw"><div role="columnheader" class="lab hd0" data-r="0" data-c="0" tabindex="${tab(0, 0)}"><b>Fit</b><span class="sub">in working hours</span></div>`;
+  h += V.score.map((s, i) => {
+    const label = `${timeAt(ht, V.t0 + i * H, st.fmt)} ${hn}: ${s} of ${n} in working hours`;
+    return `<div role="columnheader" class="f${s === n ? " all" : ""}" data-i="${i}" data-r="0" data-c="${i + 1}" tabindex="${tab(0, i + 1)}" aria-selected="false"><i style="height:${Math.round((s / n) * 100)}%"></i><span aria-hidden="true">${s}/${n}</span><span class="sr-only">${esc(label)}</span></div>`;
+  }).join("");
+  h += "</div>";
+
+  V.rows.forEach((r, ri) => {
+    const c = city(r.key);
+    const p = parts(r.tz, now);
+    const df = offset(r.tz, now) - offset(ht, now);
+    const ri1 = ri + 1;
+    h += `<div role="row" class="rw"><div role="rowheader" class="lab"><button type="button" class="nm" data-k="${esc(r.key)}" data-r="${ri1}" data-c="0" tabindex="${tab(ri1, 0)}" aria-haspopup="dialog" title="${esc(place(c))}"><b>${esc(r.name)}</b><span class="sub num">${esc(timeAt(r.tz, now, st.fmt))} ${WD[p.wd]} · ${ri ? esc(diffLabel(df)) : "home"}</span><span class="sr-only">, settings</span></button></div>`;
+    h += r.cells.map((x, i) => {
+      const label = `${dateLabel(x.p)}, ${clock(x.p.h, x.p.mi, st.fmt)}, ${x.we ? "weekend, " : ""}${SHADE[x.cls]}`;
+      return `<div role="gridcell" class="c ${x.cls}${x.we ? " we" : ""}${x.nd && i ? " nd" : ""}" data-i="${i}" data-r="${ri1}" data-c="${i + 1}" tabindex="${tab(ri1, i + 1)}" aria-selected="false"><span class="v" aria-hidden="true">${cellText(x)}</span><span class="sr-only">${esc(label)}</span></div>`;
+    }).join("");
+    h += "</div>";
+  });
+  h += `<div class="sel" id="pl-sel" aria-hidden="true"></div>`;
+  const ni = (now - V.t0) / H;
+  if (ni >= 0 && ni < 24) {
+    h += `<div class="now" aria-hidden="true" style="grid-column:${2 + Math.floor(ni)};grid-row:2/${n + 2}"><i style="left:${((ni % 1) * 100).toFixed(1)}%"></i></div>`;
+  }
+  grid.innerHTML = h;
+  placeSel();
+  if (hadFocus) focusAt(st.focus.r, st.focus.c);
+  renderDays();
+  renderPanels();
+}
+
+function placeSel() {
+  const el = $("pl-sel");
+  if (!el) return;
+  const a = Math.min(st.s, st.e);
+  const b = Math.max(st.s, st.e);
+  el.style.gridColumn = `${2 + a}/${3 + b}`;
+  el.style.gridRow = `1/${st.list.length + 2}`;
+  for (const x of $("pl-grid").querySelectorAll("[data-i]")) {
+    const i = +x.dataset.i;
+    x.setAttribute("aria-selected", String(i >= a && i <= b));
+  }
+}
+
+function scrollToSel() {
+  const sc = $("pl-sc");
+  const f = sc.querySelector(`.f[data-i="${Math.min(st.s, st.e)}"]`);
+  const l = sc.querySelector(".lab");
+  if (!f || !l) return;
+  const left = f.offsetLeft - l.offsetWidth;
+  if (left < sc.scrollLeft || f.offsetLeft + f.offsetWidth > sc.scrollLeft + sc.clientWidth) {
+    sc.scrollLeft = Math.max(0, left - f.offsetWidth);
+  }
+}
+
+function focusAt(r, c, { scroll = true } = {}) {
+  const grid = $("pl-grid");
+  const el = grid.querySelector(`[data-r="${r}"][data-c="${c}"]`);
+  if (!el) return;
+  for (const x of grid.querySelectorAll('[tabindex="0"]')) x.tabIndex = -1;
+  el.tabIndex = 0;
+  st.focus = { r, c };
+  el.focus({ preventScroll: !scroll });
+}
+
+function select(a, b, { scroll = false } = {}) {
+  st.s = Math.max(0, Math.min(23, a));
+  st.e = Math.max(0, Math.min(23, b));
+  placeSel();
+  renderPanels();
+  if (scroll) scrollToSel();
+  track("slot_selected");
+}
+
+// --------------------------------------------------------------- the week strip
+
+function renderDays() {
+  const t = today(homeTz());
+  const n = st.list.length;
+  st.week = [];
+  let h = "";
+  for (let i = 0; i < 7; i++) {
+    const d = addDays(st.strip, i);
+    const sum = { d, ...daySummary(computeDay(rows(), d, homeTz())) };
+    st.week.push(sum);
+    const fit = sum.max ? `${sum.max}/${n} · ${sum.hours}h` : "no overlap";
+    const fitLong = sum.max ? `${sum.max} of ${n} cities in working hours for ${sum.hours} ${sum.hours > 1 ? "hours" : "hour"}` : "no working-hours overlap";
+    // The visible text is part of the button's name (WCAG 2.5.3); the rest is for screen readers.
+    h += `<button type="button" data-o="${i}" aria-pressed="${sameDay(d, st.date)}"${sameDay(d, t) ? ' class="td"' : ""}><b>${WD[isoWeekday(d)]} ${d.d}</b><span class="sr-only"> ${MON[d.m]}${sameDay(d, t) ? ", today" : ""}:</span><small>${fit}<span class="sr-only">, ${fitLong}</span></small></button>`;
+  }
+  $("pl-days").innerHTML = h;
+  $("pl-dpick").value = `${st.date.y}-${pad(st.date.m)}-${pad(st.date.d)}`;
+}
+
+// ------------------------------------------------------------------- panels
+
+const calStamp = (t) => new Date(t).toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
+
+function summary(tS, tE) {
+  return st.list.map((k) => {
+    const c = city(k);
+    return `${c.name}: ${dateLabel(parts(c.timezone, tS))}, ${timeAt(c.timezone, tS, st.fmt)} – ${timeAt(c.timezone, tE, st.fmt)}`;
+  }).join("\n");
+}
+
+function renderPanels() {
+  const n = st.list.length;
+  const ht = homeTz();
+  const hn = homeName();
+  const a = Math.min(st.s, st.e);
+  const b = Math.max(st.s, st.e);
+  const tS = V.t0 + a * H;
+  const tE = V.t0 + (b + 1) * H;
+  const hp = parts(ht, tS);
+
+  $("pl-stitle").textContent = `${dateLabel(hp)}, ${timeAt(ht, tS, st.fmt)} – ${timeAt(ht, tE, st.fmt)} ${hn} time`;
+  $("pl-slen").textContent = `${b - a + 1} h`;
+  let ok = 0;
+  $("pl-stab").innerHTML = V.rows.map((r) => {
+    const [cls, label] = status(r, a, b);
+    if (cls === "w") ok++;
+    const ps = parts(r.tz, tS);
+    const other = !sameDay(ps, hp) ? `<span class="dd">${WD[ps.wd]} ${ps.d}</span>` : "";
+    return `<tr><th scope="row">${esc(r.name)}</th><td class="num">${esc(timeAt(r.tz, tS, st.fmt))} – ${esc(timeAt(r.tz, tE, st.fmt))}${other}</td><td><span class="chip ${cls === "we" ? "d we" : cls}">${label}</span></td></tr>`;
+  }).join("");
+  $("pl-sfit").textContent = ok === n ? "Everyone is in working hours" : `${ok} of ${n} in working hours`;
+
+  const txt = summary(tS, tE);
+  $("pl-gcal").href = `https://calendar.google.com/calendar/render?action=TEMPLATE&text=Meeting&dates=${calStamp(tS)}/${calStamp(tE)}&details=${encodeURIComponent(txt)}`;
+  $("pl-ocal").href = `https://outlook.live.com/calendar/0/deeplink/compose?path=%2Fcalendar%2Faction%2Fcompose&rru=addevent&subject=Meeting&startdt=${encodeURIComponent(new Date(tS).toISOString())}&enddt=${encodeURIComponent(new Date(tE).toISOString())}&body=${encodeURIComponent(txt)}`;
+
+  const { max, windows } = bestWindows(V.score);
+  if (!windows.length) {
+    $("pl-bnote").textContent = "No city is in working hours on this day. It is probably a weekend everywhere; try another date.";
+    $("pl-best").innerHTML = "";
+  } else {
+    $("pl-bnote").textContent = max === n
+      ? `Windows when all ${n} cities are in working hours, in ${hn} time:`
+      : `No hour fits everyone on this day. These cover ${max} of ${n}, in ${hn} time:`;
+    $("pl-best").innerHTML = windows.slice(0, 3).map(([i, j]) => {
+      const s0 = V.t0 + i * H;
+      const e0 = V.t0 + (j + 1) * H;
+      const miss = V.rows.filter((r) => !r.cells[i].work).map((r) => `${r.name} ${timeAt(r.tz, s0, st.fmt)}${r.cells[i].we ? " (weekend)" : ""}`);
+      return `<li><button type="button" class="bt" data-a="${i}" data-b="${j}"><b class="num">${esc(timeAt(ht, s0, st.fmt))} – ${esc(timeAt(ht, e0, st.fmt))}</b><span class="sub">${j - i + 1} ${j > i ? "hours" : "hour"}${miss.length ? " · outside: " + esc(miss.join(", ")) : ""}</span></button></li>`;
+    }).join("");
+  }
+  const current = st.week.find((w) => sameDay(w.d, st.date)) || daySummary(V);
+  const better = betterDay(st.week, current);
+  $("pl-bday").textContent = better
+    ? `Better day in this week: ${WD[isoWeekday(better.d)]} ${better.d.d}, with ${better.max} of ${n} cities for ${better.hours} ${better.hours > 1 ? "hours" : "hour"}.`
+    : "";
+}
+
+// ------------------------------------------------------------ clock changes
+
+function rel(m) {
+  return m === 0 ? "level with" : m < 0 ? `${hm(-m)} behind` : `${hm(m)} ahead of`;
+}
+
+function renderDst() {
+  const now = Math.floor(Date.now() / MIN) * MIN;
+  const ht = homeTz();
+  const hn = homeName();
+  const seen = new Set();
+  const items = [];
+  const none = [];
+  for (const k of st.list) {
+    const c = city(k);
+    if (seen.has(c.timezone)) continue;
+    seen.add(c.timezone);
+    const ch = nextChange(c.timezone, now);
+    if (ch) items.push({ c, ch, home: k === homeKey() });
+    else none.push(c.name);
+  }
+  items.sort((x, y) => x.ch.t - y.ch.t);
+  $("pl-dst").innerHTML = items.map(({ c, ch, home }) => {
+    const d = ch.o1 - ch.o0;
+    const amt = hm(Math.abs(d));
+    const w = new Date(ch.t + ch.o0 * MIN);
+    const wall = clock(w.getUTCHours(), w.getUTCMinutes(), st.fmt);
+    const soon = ch.t - now < 120 * DAY;
+    const p = parts(c.timezone, ch.t);
+    let gap;
+    if (home) {
+      gap = `This is your home city, so the gap to every city that doesn't change that day moves by ${amt}.`;
+    } else {
+      const hb = offset(ht, ch.t - MIN);
+      const ha = offset(ht, ch.t);
+      const gb = ch.o0 - hb;
+      const ga = ch.o1 - ha;
+      const shift = (ha - hb) - d;
+      gap = gb === ga
+        ? `${hn} changes at the same time, so the gap stays the same.`
+        : `Then ${c.name} is ${rel(ga)} ${hn}, instead of ${hm(Math.abs(gb))}. A recurring meeting set in ${c.name} time moves ${hm(Math.abs(shift))} ${shift < 0 ? "earlier" : "later"} for ${hn}.`;
+    }
+    return `<li><div class="dt${soon ? " soon" : ""}">${p.d} ${MON[p.m]}<small>${WD[p.wd]} ${p.y}${soon ? " · within 4 months" : ""}</small></div><div><b>${esc(c.name)} clocks go ${d > 0 ? "forward" : "back"} ${amt}</b> at ${wall} local time.<p>${esc(gap)}</p></div></li>`;
+  }).join("");
+  $("pl-nodst").textContent = none.length ? `No clock changes in the next year: ${none.join(", ")}.` : "";
+}
+
+async function changed() {
+  remember();
+  await ensureZones();
+  render();
+  renderDst();
+}
+
+// ------------------------------------------------------------ grid events
+
+const grid = $("pl-grid");
+grid.addEventListener("pointerdown", (e) => {
+  if (e.pointerType !== "mouse" || e.button !== 0) return;
+  const c = e.target.closest("[data-i]");
+  if (!c) return;
+  drag = true;
+  moved = false;
+  st.s = st.e = +c.dataset.i;
+  placeSel();
+  e.preventDefault(); // no text selection while dragging; that also stops the focus move
+  focusAt(+c.dataset.r, +c.dataset.c, { scroll: false });
+});
+addEventListener("pointermove", (e) => {
+  if (!drag) return;
+  const el = document.elementFromPoint(e.clientX, e.clientY);
+  const c = el && el.closest ? el.closest("#pl-grid [data-i]") : null;
+  if (c && +c.dataset.i !== st.e) {
+    st.e = +c.dataset.i;
+    moved = true;
+    placeSel();
+  }
+});
+addEventListener("pointerup", () => {
+  if (!drag) return;
+  drag = false;
+  select(Math.min(st.s, st.e), Math.max(st.s, st.e));
+});
+grid.addEventListener("click", (e) => {
+  const nm = e.target.closest(".nm");
+  if (nm) {
+    openDlg(nm.dataset.k);
+    return;
+  }
+  const c = e.target.closest("[data-i]");
+  if (!c) return;
+  st.focus = { r: +c.dataset.r, c: +c.dataset.c };
+  if (moved) {
+    moved = false;
+    return;
+  }
+  select(+c.dataset.i, +c.dataset.i);
+});
+grid.addEventListener("focusin", (e) => {
+  const el = e.target.closest("[data-r]");
+  if (el) st.focus = { r: +el.dataset.r, c: +el.dataset.c };
+});
+grid.addEventListener("keydown", (e) => {
+  const el = e.target.closest("[data-r]");
+  if (!el) return;
+  const r = +el.dataset.r;
+  const c = +el.dataset.c;
+  const lastRow = st.list.length;
+  let nr = r;
+  let nc = c;
+  switch (e.key) {
+    case "ArrowRight": nc = Math.min(24, c + 1); break;
+    case "ArrowLeft": nc = Math.max(0, c - 1); break;
+    case "ArrowDown": nr = Math.min(lastRow, r + 1); break;
+    case "ArrowUp": nr = Math.max(0, r - 1); break;
+    case "Home": nc = 0; if (e.ctrlKey) nr = 0; break;
+    case "End": nc = 24; if (e.ctrlKey) nr = lastRow; break;
+    case "Enter":
+    case " ":
+      if (c > 0) {
+        e.preventDefault();
+        select(c - 1, c - 1);
+      }
+      return; // on a city name, the button's own click opens its settings
+    default:
+      return;
+  }
+  e.preventDefault();
+  if (e.shiftKey && (e.key === "ArrowRight" || e.key === "ArrowLeft") && c > 0) {
+    // Shift+arrows stretch the selection from its start.
+    st.e = Math.max(st.s, Math.min(23, st.e + (e.key === "ArrowRight" ? 1 : -1)));
+    nc = st.e + 1;
+    select(st.s, st.e);
+  } else if (nc > 0 && nc !== c) {
+    select(nc - 1, nc - 1);
+  }
+  focusAt(nr, nc);
+});
+
+// ------------------------------------------------------------ other controls
+
+$("pl-days").addEventListener("click", async (e) => {
+  const b = e.target.closest("button");
+  if (!b) return;
+  st.date = addDays(st.strip, +b.dataset.o);
+  render();
+});
+async function shiftWeek(n) {
+  st.strip = addDays(st.strip, n);
+  st.date = addDays(st.date, n);
+  await ensureZones();
+  render();
+}
+$("pl-prev").addEventListener("click", () => shiftWeek(-7));
+$("pl-next").addEventListener("click", () => shiftWeek(7));
+$("pl-dpick").addEventListener("change", async (e) => {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(e.target.value);
+  if (!m || +m[1] < 1971 || +m[1] > 2099) return;
+  st.date = { y: +m[1], m: +m[2], d: +m[3] };
+  st.strip = st.date;
+  await ensureZones();
+  render();
+});
+
+function setFmt(f) {
+  st.fmt = f;
+  $("pl-f12").setAttribute("aria-pressed", String(f === 12));
+  $("pl-f24").setAttribute("aria-pressed", String(f === 24));
+  remember();
+  render();
+  renderDst();
+}
+$("pl-f12").addEventListener("click", () => setFmt(12));
+$("pl-f24").addEventListener("click", () => setFmt(24));
+$("pl-lm").addEventListener("click", () => {
+  if (st.e > st.s) select(st.s, st.e - 1);
+});
+$("pl-lp").addEventListener("click", () => {
+  if (st.e < 23) select(st.s, st.e + 1);
+});
+$("pl-copy").addEventListener("click", async () => {
+  const b = $("pl-copy");
+  const txt = summary(V.t0 + Math.min(st.s, st.e) * H, V.t0 + (Math.max(st.s, st.e) + 1) * H);
+  let ok = false;
+  try {
+    await navigator.clipboard.writeText(txt);
+    ok = true;
+  } catch {
+    ok = false;
+  }
+  b.textContent = ok ? "Copied" : "Copy blocked: select the table";
+  setTimeout(() => {
+    b.textContent = "Copy times";
+  }, 2000);
+});
+$("pl-best").addEventListener("click", (e) => {
+  const b = e.target.closest(".bt");
+  if (b) select(+b.dataset.a, +b.dataset.b, { scroll: true });
+});
+
+// ------------------------------------------------------------ add a city
+
+const aq = $("pl-addq");
+const sg = $("pl-sug");
+const sbox = $("pl-sugbox");
+const smsg = $("pl-sugmsg");
+let sugL = [];
+let sugI = 0;
+let sugSeq = 0;
+let sugTimer = null;
+
+function hideSug() {
+  sbox.hidden = true;
+  aq.setAttribute("aria-expanded", "false");
+  aq.removeAttribute("aria-activedescendant");
+}
+
+function markSug() {
+  sg.querySelectorAll("[role=option]").forEach((o, i) => o.setAttribute("aria-selected", String(i === sugI)));
+  if (sugL.length) aq.setAttribute("aria-activedescendant", `pl-sug-${sugI}`);
+}
+
+function suggestionHtml(c, i) {
+  const now = Date.now();
+  const gap = diffLabel(offset(c.timezone, now) - offset(homeTz(), now));
+  const where = c.via ? c.via : place(c);
+  return `<div role="option" id="pl-sug-${i}" data-n="${i}" aria-selected="${i === 0}"><span>${esc(c.name)} <span class="sub">${esc(where)}</span></span><span class="num sub">${esc(timeAt(c.timezone, now, st.fmt))} · ${esc(gap)}</span></div>`;
+}
+
+async function showSug() {
+  const q = aq.value.trim();
+  const seq = ++sugSeq;
+  if (q.length < 2) {
+    hideSug();
+    return;
+  }
+  let found;
+  try {
+    found = await searchCities(q, 8);
+  } catch {
+    found = null;
+  }
+  if (seq !== sugSeq) return; // a newer keystroke won
+  sugL = (found || []).filter((c) => !st.list.includes(c.slug));
+  sugI = 0;
+  sg.innerHTML = sugL.map(suggestionHtml).join("");
+  smsg.textContent = found === null
+    ? "Search is unavailable right now. Try again in a moment."
+    : sugL.length ? "" : "No match. Try a city, or a zone like PST or GMT.";
+  smsg.hidden = !smsg.textContent;
+  sbox.hidden = false;
+  aq.setAttribute("aria-expanded", String(sugL.length > 0));
+  markSug();
+}
+
+function rememberCity(c) {
+  st.cities[c.slug] = c;
+}
+
+async function addCity(c, { quiet = false } = {}) {
+  if (!c || st.list.includes(c.slug)) return true;
+  if (st.list.length >= MAX_CITIES) {
+    say(`You can compare up to ${MAX_CITIES} cities.`);
+    return false;
+  }
+  rememberCity(c);
+  st.list.push(c.slug);
+  aq.value = "";
+  hideSug();
+  await changed();
+  if (!quiet) say(`Added <b>${esc(c.name)}</b>.`);
+  track("city_added", { city: c.slug });
+  return true;
+}
+
+aq.addEventListener("input", () => {
+  clearTimeout(sugTimer);
+  sugTimer = setTimeout(showSug, 150);
+});
+aq.addEventListener("keydown", (e) => {
+  if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+    if (!sugL.length) return;
+    e.preventDefault();
+    sugI = (sugI + (e.key === "ArrowDown" ? 1 : -1) + sugL.length) % sugL.length;
+    markSug();
+  } else if (e.key === "Enter") {
+    e.preventDefault();
+    if (!sbox.hidden && sugL[sugI]) addCity(sugL[sugI]);
+  } else if (e.key === "Escape") {
+    hideSug();
+  }
+});
+sg.addEventListener("click", (e) => {
+  const o = e.target.closest("[role=option]");
+  if (o) addCity(sugL[+o.dataset.n]);
+});
+document.addEventListener("pointerdown", (e) => {
+  if (!e.target.closest(".add")) hideSug();
+});
+
+// ------------------------------------------------------------ typed times
+
+async function convert() {
+  const input = $("pl-ask").value;
+  const parsed = parseTyped(input);
+  if (!parsed.ok) {
+    say(parsed.error === "bad-time" ? "That is not a valid time." : "Type a time and a city, like 3pm Dubai.");
+    return;
+  }
+  let c = city(homeKey());
+  if (parsed.place) {
+    const known = st.list.map(city).find((x) => x.name.toLowerCase() === parsed.place || x.slug === parsed.place);
+    if (known) {
+      c = known;
+    } else {
+      let found;
+      try {
+        found = await searchCities(parsed.place, 1);
+      } catch {
+        say("City search is unavailable right now. Try again in a moment.");
+        return;
+      }
+      if (!found.length) {
+        say(`No city found for “${esc(parsed.place)}”.`);
+        return;
+      }
+      c = found[0];
+      if (!st.list.includes(c.slug) && !(await addCity(c, { quiet: true }))) return;
+    }
+  }
+  const tz = c.timezone;
+  const tp = parts(tz, Date.now());
+  const day = targetDate(parsed, tp, tp.wd);
+  // Load the zones for that week before converting, so the server's rules decide.
+  st.strip = day;
+  await ensureZones();
+  const t = toInstant(tz, day.y, day.m, day.d, parsed.h, parsed.mi);
+  const hp = parts(homeTz(), t);
+  st.date = { y: hp.y, m: hp.m, d: hp.d };
+  st.strip = st.date;
+  await ensureZones();
+  const t0 = toInstant(homeTz(), hp.y, hp.m, hp.d, 0, 0);
+  const i = Math.max(0, Math.min(23, Math.floor((t - t0) / H)));
+  st.s = st.e = i;
+  st.focus = { r: 1, c: i + 1 };
+  render();
+  scrollToSel();
+  const others = st.list.filter((k) => k !== c.slug).map((k) => `${esc(timeAt(city(k).timezone, t, st.fmt))} ${esc(city(k).name)}`);
+  say(`<b>${esc(timeAt(tz, t, st.fmt))} ${esc(c.name)}</b>, ${esc(dateLabel(parts(tz, t)))}${others.length ? " = " + others.join(" · ") : ""}`);
+  track("typed_time_converted");
+}
+$("pl-askf").addEventListener("submit", (e) => {
+  e.preventDefault();
+  convert();
+});
+
+// ------------------------------------------------------------ city settings
+
+const dlg = $("pl-dlg");
+const hourLabel = (h) => (st.fmt === 24 ? `${pad(h % 24)}:00` : `${h % 12 || 12} ${h % 24 < 12 ? "am" : "pm"}`);
+
+function openDlg(k) {
+  dk = k;
+  const c = city(k);
+  const cf = cfgOf(k);
+  const i = st.list.indexOf(k);
+  $("pl-dt").textContent = c.name;
+  $("pl-dz").textContent = [place(c), c.timezone.replace(/_/g, " ")].filter(Boolean).join(" · ");
+  $("pl-wa").innerHTML = Array.from({ length: 24 }, (_, h) => `<option value="${h}">${hourLabel(h)}</option>`).join("");
+  $("pl-wb").innerHTML = Array.from({ length: 24 }, (_, h) => `<option value="${h + 1}">${h + 1 === 24 ? "midnight" : hourLabel(h + 1)}</option>`).join("");
+  $("pl-wa").value = String(cf.a);
+  $("pl-wb").value = String(cf.b);
+  renderWeekdays();
+  const usual = (c.weekend || [6, 7]).map((d) => WD[d]).join(", ");
+  $("pl-wnote").textContent = c.country_code ? `Usual weekend in ${c.country}: ${usual}.` : "";
+  $("pl-dh").hidden = i === 0;
+  $("pl-du").hidden = i < 2;
+  $("pl-dr").hidden = st.list.length < 2;
+  dlg.showModal();
+}
+
+function renderWeekdays() {
+  const cf = cfgOf(dk);
+  $("pl-wkd").innerHTML = [1, 2, 3, 4, 5, 6, 7].map((d) => `<button type="button" data-d="${d}" aria-pressed="${cf.we.includes(d)}">${WD[d]}</button>`).join("");
+}
+
+function setCfg(fn) {
+  const cf = cfgOf(dk);
+  fn(cf);
+  st.cfg[dk] = cf;
+  changed();
+}
+
+$("pl-wa").addEventListener("change", () => setCfg((cf) => {
+  cf.a = +$("pl-wa").value;
+  if (cf.b <= cf.a) {
+    cf.b = cf.a + 1;
+    $("pl-wb").value = String(cf.b);
+  }
+}));
+$("pl-wb").addEventListener("change", () => setCfg((cf) => {
+  cf.b = +$("pl-wb").value;
+  if (cf.a >= cf.b) {
+    cf.a = cf.b - 1;
+    $("pl-wa").value = String(cf.a);
+  }
+}));
+$("pl-wkd").addEventListener("click", (e) => {
+  const b = e.target.closest("button");
+  if (!b) return;
+  const d = +b.dataset.d;
+  setCfg((cf) => {
+    cf.we = cf.we.includes(d) ? cf.we.filter((x) => x !== d) : cf.we.concat(d).sort();
+  });
+  b.setAttribute("aria-pressed", String(cfgOf(dk).we.includes(d)));
+});
+$("pl-dh").addEventListener("click", () => {
+  st.list = [dk, ...st.list.filter((k) => k !== dk)];
+  dlg.close();
+  changed();
+});
+$("pl-du").addEventListener("click", () => {
+  const i = st.list.indexOf(dk);
+  if (i > 1) {
+    [st.list[i - 1], st.list[i]] = [st.list[i], st.list[i - 1]];
+    changed();
+    $("pl-du").hidden = i - 1 < 2;
+  }
+});
+$("pl-dr").addEventListener("click", () => {
+  if (st.list.length < 2) return;
+  st.list = st.list.filter((k) => k !== dk);
+  dlg.close();
+  changed();
+});
+$("pl-done").addEventListener("click", () => dlg.close());
+dlg.addEventListener("click", (e) => {
+  if (e.target === dlg) dlg.close();
+});
+
+// ------------------------------------------------------------ start
+
+async function resolve(slugs, tz = "") {
+  const unknown = slugs.filter((s) => !st.cities[s]);
+  if (!unknown.length && !tz) return null;
+  try {
+    const data = await lookupCities(unknown, tz);
+    for (const c of data.results) rememberCity(c);
+    return data;
+  } catch {
+    return null;
+  }
+}
+
+async function defaultList(defaults) {
+  let tz = "";
+  try {
+    tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "";
+  } catch {
+    tz = "";
+  }
+  const data = tz ? await resolve([], tz) : null;
+  const list = [];
+  const zonesUsed = new Set();
+  if (data && data.tz_city && data.tz_city.slug) {
+    rememberCity(data.tz_city);
+    list.push(data.tz_city.slug);
+    zonesUsed.add(data.tz_city.timezone);
+  }
+  for (const k of defaults) {
+    if (list.length >= 5) break;
+    const c = st.cities[k];
+    if (c && !zonesUsed.has(c.timezone)) {
+      list.push(k);
+      zonesUsed.add(c.timezone);
+    }
+  }
+  return list;
+}
+
+async function start() {
+  for (const c of json("planner-seed") || []) rememberCity(c);
+  const defaults = json("planner-defaults") || [];
+  const preload = json("planner-preload") || [];
+  const saved = load();
+  st.fmt = saved.fmt;
+  st.cfg = saved.cfg;
+  for (const [k, c] of Object.entries(saved.cities)) if (!st.cities[k]) st.cities[k] = c;
+
+  const fromHash = slugsFromHash(location.hash);
+  let list = fromHash.length ? fromHash : preload.length ? preload : saved.list;
+  // Look up every city not in the page's seed: it refreshes details kept from a past visit.
+  const stale = list.filter((s) => !(json("planner-seed") || []).some((c) => c.slug === s));
+  if (stale.length) {
+    for (const s of stale) delete st.cities[s];
+    await resolve(stale);
+    for (const [k, c] of Object.entries(saved.cities)) if (!st.cities[k] && stale.includes(k)) st.cities[k] = c;
+  }
+  list = list.filter((s) => st.cities[s]);
+  if (!list.length) list = await defaultList(defaults);
+  st.list = list.slice(0, MAX_CITIES);
+
+  $("pl-f12").setAttribute("aria-pressed", String(st.fmt === 12));
+  $("pl-f24").setAttribute("aria-pressed", String(st.fmt === 24));
+  st.date = today(homeTz());
+  st.strip = st.date;
+  await ensureZones();
+  const first = computeDay(rows(), st.date, homeTz());
+  const best = bestWindows(first.score).windows;
+  st.s = st.e = best.length ? best[0][0] : Math.max(0, Math.min(23, Math.floor((Date.now() - first.t0) / H)));
+  st.focus = { r: 1, c: st.s + 1 };
+  render();
+  renderDst();
+  remember();
+  root.dataset.ready = "true";
+  requestAnimationFrame(scrollToSel);
+
+  addEventListener("hashchange", async () => {
+    const k = slugsFromHash(location.hash);
+    if (!k.length || k.join(",") === st.list.join(",")) return;
+    await resolve(k);
+    const valid = k.filter((s) => st.cities[s]);
+    if (!valid.length) return;
+    st.list = valid;
+    await changed();
+  });
+  setInterval(() => {
+    if (!drag && !dlg.open && !grid.contains(document.activeElement)) render();
+  }, 30000);
+}
+
+if (root) start();

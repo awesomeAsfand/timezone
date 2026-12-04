@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Meeting planner: find a time across time zones – {{ SITE_NAME }}{% endblock %}
+{% block meta %}<meta name="robots" content="noindex">{% endblock %}
+{% block head %}<link rel="modulepreload" href="{% static 'js/planner/main.js' %}">{% endblock %}
+
+{% block main %}
+<main id="main">
+  {% include "planner/_planner.html" %}
+</main>
+{% endblock %}
+
+{% block scripts %}<script type="module" src="{% static 'js/planner/main.js' %}"></script>{% endblock %}

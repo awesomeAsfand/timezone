@@ -41,6 +41,8 @@ jobs:
       DJANGO_SECRET_KEY: ci-only-not-secret
       DATABASE_URL: postgres://timezone:timezone@localhost:5432/timezone
       REDIS_URL: redis://localhost:6379/0
+      # zoneinfo then reads the pinned tzdata package, as in the Docker images.
+      PYTHONTZPATH: ""
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -62,6 +64,17 @@ jobs:
         run: python manage.py check --deploy --fail-level WARNING
       - name: Known vulnerabilities in dependencies
         run: pip-audit -r requirements/base.txt
+
+  e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build the CSS
+        run: >-
+          docker compose run --rm css
+          tailwindcss --input assets/css/site.css --output static/css/site.css --minify
+      - name: Browser tests (Playwright, headless Chromium)
+        run: docker compose --profile e2e run --rm e2e pytest e2e -p no:cacheprovider
 
   docker:
     runs-on: ubuntu-latest

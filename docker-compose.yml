@@ -57,6 +57,27 @@ services:
       retries: 30
       start_period: 10s
 
+  # Browser tests: `make e2e`. Only started on request (the e2e profile).
+  e2e:
+    <<: *app-env
+    profiles: ["e2e"]
+    build:
+      context: .
+      target: e2e
+    environment:
+      DJANGO_SETTINGS_MODULE: config.settings.test
+      # One browser makes many API requests a minute; the limit is tested in tests/.
+      SEARCH_RATE_LIMIT_PER_MINUTE: "100000"
+    volumes:
+      - .:/app
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    # Chromium needs more shared memory than Docker's default 64 MB.
+    shm_size: 1gb
+
   css:
     build:
       context: .

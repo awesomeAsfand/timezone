@@ -18,9 +18,11 @@
     </nav>
   </header>
 
+  {% block main %}
   <main id="main" class="mx-auto max-w-5xl px-4 py-8">
     {% block content %}{% endblock %}
   </main>
+  {% endblock %}
 
   <footer class="border-t border-slate-200 text-sm text-slate-600 dark:border-slate-800 dark:text-slate-400">
     <div class="mx-auto max-w-5xl px-4 py-6">

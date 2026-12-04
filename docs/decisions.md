@@ -23,6 +23,7 @@ Dated record of choices made for this project and the reason for each.
 | PostgreSQL | 18 | 19 was released on 19 November 2026; 18 is chosen for maturity. Moving to 19 later is a dump and restore. |
 | Redis | 8 | |
 | Tailwind CSS | 4.3.5 | Standalone CLI, downloaded and checksum-verified in the Dockerfile |
+| Playwright | 1.65.3 | Browser tests; supports the image's Debian 13 |
 | GeoNames | CC BY 4.0 | Attribution in the footer of every page (and on About, Phase 4) |
 | Droplet price | 2 GB / 1 vCPU / 50 GB about $12 a month | From third-party price lists; check DigitalOcean's page before buying |
 
@@ -46,9 +47,18 @@ Every package and the reason it is here.
 - **ruff**: linting and formatting.
 - **pip-audit**: checks the runtime packages for known vulnerabilities.
 
+### Browser tests (`requirements/e2e.txt`, only in the `e2e` Docker stage)
+
+- **playwright**: drives a headless Chromium for the browser tests the brief asks for, and
+  runs the planner's JavaScript against the shared time fixture, so no Node.js is needed.
+- **pytest-playwright**: gives pytest the `page` and `browser` fixtures.
+- **axe-playwright-python**: runs the axe accessibility checker in those pages.
+
 ### Not Python packages
 
 - **Tailwind CSS standalone CLI**: builds the CSS without Node.js (frontend option 1).
+- **Playwright's headless Chromium** (`playwright install --only-shell chromium`), in the
+  `e2e` image only. Never in the production image.
 
 ## Implementation choices (Phase 1)
 
@@ -102,3 +112,56 @@ Every package and the reason it is here.
   Arabia. In `data/abbreviations.csv` both rows are marked `shared`; pages with AST show both
   conversions side by side. Every ambiguous meaning uses the same label style on pages
   (`ZoneAbbreviation.label`).
+
+## Implementation choices (Phase 3: the planner)
+
+- **Plain ES modules, no build step.** `static/js/planner/`: `time.js` (time maths),
+  `plan.js` (the day model and best-time finder), `parse.js` (typed times), `api.js`,
+  `store.js` (address and local storage) and `main.js` (drawing and events). Production
+  storage (`config/storage.py`) rewrites their imports to the hashed file names, so a deploy
+  never mixes a new `main.js` with an old cached `time.js`.
+- **The server's time zone rules win.** `/api/zones/?tz=…&from=…&to=…` returns each zone's
+  offset and clock changes for the dates on screen and the next year (for "Clock changes
+  ahead"); the planner draws every figure from it, and uses the browser's `Intl` rules only
+  for a zone and date the response does not cover, or when the request fails. A note under
+  the planner says which source is in use. Clock changes are computed per zone and year
+  and cached without expiry, keyed by the tzdata version.
+- **zoneinfo now reads the pinned tzdata package.** It had been reading Debian's zone files
+  first (also 2026f today, but they would drift). `PYTHONTZPATH` is set empty in the
+  Dockerfile and in CI; a test checks it.
+- **The same fixture, twice in the browser.** `tests/fixtures/time_cases.json` runs in
+  Chromium with the server's data and again with the browser's rules only. Both pass.
+- **Cities in the address by slug**: `/meeting-planner/#karachi,london,new-york` (at most
+  12). The prototype's three-letter codes are replaced by slugs, which every city has;
+  short codes for slot links remain a Phase 5 item.
+- **A visitor's first list** starts with the top city in their own time zone (`tz_city` from
+  `/api/cities/lookup/`; an old zone name such as `Asia/Calcutta` falls back to a top city
+  with the same offsets), then London, New York, Dubai, Singapore, Tokyo and Sydney, skipping
+  repeats of a time zone, up to five rows. This default is a UI choice, easy to change in
+  `core/views.py`.
+- **Weekend days come from the approved table** with every city the API returns, so the
+  planner no longer has its own list. A city's own change (settings dialog) is kept in
+  local storage. The dialog names the country's usual weekend.
+- **Search finds short names and zones.** "NYC", "LA" and "KL" match whole alternate names
+  (queries of up to three letters only; longer ones would let Qarshi's "Karchi" outrank
+  Karachi). "PST", "GMT" or "IST" add the zone's top city, labelled with the meaning used
+  ("PST (UTC−8) – Pacific"); AST offers both meanings. "UTC" adds a UTC row.
+- **Typed times add the city** when it is not on the list yet ("noon Tokyo" adds Tokyo),
+  so the selected slot is visible in its row.
+- **The grid is an ARIA grid** with one tab stop: arrow keys move, Shift with left or right
+  lengthens the slot, Home and End jump, Enter on a name opens its settings. Each cell has
+  screen-reader text (date, time, weekend, night or working hours). Hour columns are at
+  least 44 px wide, as are all other controls. axe passes in light and dark mode.
+- **System fonts instead of Inter.** The prototype loads Inter from Google Fonts; a
+  third-party font request costs speed and sends visitor IPs to Google. The planner uses
+  the system font stack. Inter could be self-hosted later (about 100 KB) if Asfand wants it.
+- **The planner's styles live in `assets/css/site.css`**, scoped under `.pl`, with the
+  prototype's colours as CSS variables and `light-dark()` for dark mode. Tailwind's watcher
+  does not rebuild when an `@import`-ed file changes, so it is one file.
+- **Copy times, Google Calendar and Outlook links are the prototype's.** The full share
+  and schedule panel replaces them in Phase 5. Analytics calls (`city_added`,
+  `slot_selected`, `typed_time_converted`) go through a stub that does nothing until GA4 and
+  consent arrive in Phase 5.
+- **Browser tests run against one live server per session** on the test database with the
+  150-city sample (pytest-django's own `live_server` empties the database after each test).
+  The search rate limit is raised for the `e2e` service only.
