@@ -1,0 +1,7 @@
+/* Tailwind source. Built into static/css/site.css by the standalone Tailwind CLI
+   (the "css" service locally, the "tailwind" stage of the Dockerfile in production).
+   Only the folders listed below are scanned for class names. */
+@import "tailwindcss" source(none);
+
+@source "../../templates";
+@source "../../static/js";

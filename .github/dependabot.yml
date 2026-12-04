@@ -1,0 +1,21 @@
+version: 2
+updates:
+  # Python packages, including tzdata (time zone rules): each update runs CI and,
+  # once merged, rebuilds and deploys the site.
+  - package-ecosystem: pip
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      dev-tools:
+        patterns: ["pytest*", "ruff", "pip-audit"]
+
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly

@@ -1,0 +1,14 @@
+.git
+.github
+.env
+.venv
+**/__pycache__
+**/*.pyc
+.pytest_cache
+.ruff_cache
+staticfiles
+static/css/site.css
+reference
+docs
+*.md
+!README.md
