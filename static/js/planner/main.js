@@ -6,6 +6,7 @@ import { fetchZones, lookupCities, searchCities } from "./api.js";
 import { parseTyped, targetDate } from "./parse.js";
 import { DEFAULT_HOURS, bestWindows, betterDay, computeDay, daySummary, status } from "./plan.js";
 import { MAX_CITIES, hashFor, load, save, saveFormat, slugsFromHash } from "./store.js";
+import { cleanTitle, icsPath, message, shareLinks, slotPath } from "./share.js";
 import {
   DAY, H, MIN, MON, WD, addDays, clock, covers, dateLabel, dayMs, diffLabel, hm, isoWeekday,
   loadZones, nextChange, offset, pad, parts, sameDay, timeAt, toInstant, today,
@@ -33,6 +34,7 @@ const st = {
   focus: { r: 1, c: 1 }, // the grid position that takes Tab (roving tabindex)
   tzdata: "",
   usingBrowser: false,
+  title: "",
 };
 let V = null; // the day on screen: computeDay(...)
 let drag = false;
@@ -42,8 +44,9 @@ let dk = null; // city open in the settings dialog
 // ------------------------------------------------------------------ helpers
 
 function track(name, params = {}) {
-  // GA4 is wired up in Phase 5, behind the consent banner; until then this does nothing.
-  if (typeof window.gtag === "function") window.gtag("event", name, params);
+  // static/js/consent.js defines siteTrack only when GA4 is configured, and it sends
+  // nothing until the visitor accepts analytics cookies.
+  if (typeof window.siteTrack === "function") window.siteTrack(name, params);
 }
 
 function say(html) {
@@ -238,13 +241,34 @@ function renderDays() {
 
 // ------------------------------------------------------------------- panels
 
-const calStamp = (t) => new Date(t).toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
-
-function summary(tS, tE) {
+function cityLines(tS, tE) {
   return st.list.map((k) => {
     const c = city(k);
     return `${c.name}: ${dateLabel(parts(c.timezone, tS))}, ${timeAt(c.timezone, tS, st.fmt)} – ${timeAt(c.timezone, tE, st.fmt)}`;
-  }).join("\n");
+  });
+}
+
+function slotTimes() {
+  return {
+    tS: V.t0 + Math.min(st.s, st.e) * H,
+    tE: V.t0 + (Math.max(st.s, st.e) + 1) * H,
+  };
+}
+
+/** The slot link, the message and every share link for the selected slot. */
+function shareData() {
+  const { tS, tE } = slotTimes();
+  const title = cleanTitle(st.title);
+  const slotUrl = location.origin + slotPath(st.list, tS, (tE - tS) / 60000);
+  const full = message(title, cityLines(tS, tE), slotUrl);
+  const body = full.slice(full.indexOf("\n\n") + 2);
+  const links = shareLinks({ title, start: tS, end: tE, body, full, icsUrl: icsPath(st.list, tS, tE, title) });
+  return { slotUrl, full, links };
+}
+
+function renderShare() {
+  const { links } = shareData();
+  for (const a of $("pl-share").querySelectorAll("a[data-share]")) a.href = links[a.dataset.share];
 }
 
 function renderPanels() {
@@ -269,9 +293,7 @@ function renderPanels() {
   }).join("");
   $("pl-sfit").textContent = ok === n ? "Everyone is in working hours" : `${ok} of ${n} in working hours`;
 
-  const txt = summary(tS, tE);
-  $("pl-gcal").href = `https://calendar.google.com/calendar/render?action=TEMPLATE&text=Meeting&dates=${calStamp(tS)}/${calStamp(tE)}&details=${encodeURIComponent(txt)}`;
-  $("pl-ocal").href = `https://outlook.live.com/calendar/0/deeplink/compose?path=%2Fcalendar%2Faction%2Fcompose&rru=addevent&subject=Meeting&startdt=${encodeURIComponent(new Date(tS).toISOString())}&enddt=${encodeURIComponent(new Date(tE).toISOString())}&body=${encodeURIComponent(txt)}`;
+  renderShare();
 
   const { max, windows } = bestWindows(V.score);
   if (!windows.length) {
@@ -475,20 +497,29 @@ $("pl-lm").addEventListener("click", () => {
 $("pl-lp").addEventListener("click", () => {
   if (st.e < 23) select(st.s, st.e + 1);
 });
-$("pl-copy").addEventListener("click", async () => {
-  const b = $("pl-copy");
-  const txt = summary(V.t0 + Math.min(st.s, st.e) * H, V.t0 + (Math.max(st.s, st.e) + 1) * H);
-  let ok = false;
+async function copy(text, done) {
+  const msg = $("pl-shmsg");
   try {
-    await navigator.clipboard.writeText(txt);
-    ok = true;
+    await navigator.clipboard.writeText(text);
+    msg.textContent = done;
   } catch {
-    ok = false;
+    msg.textContent = "Your browser blocked copying. Select the text below and copy it yourself.";
+    msg.insertAdjacentHTML("beforeend", `<textarea class="ttl" readonly rows="4" aria-label="Text to copy">${esc(text)}</textarea>`);
   }
-  b.textContent = ok ? "Copied" : "Copy blocked: select the table";
-  setTimeout(() => {
-    b.textContent = "Copy times";
-  }, 2000);
+}
+$("pl-copy").addEventListener("click", () => copy(shareData().full, "Times copied."));
+$("pl-link").addEventListener("click", () => copy(shareData().slotUrl, "Link to this slot copied."));
+$("pl-title").addEventListener("input", (e) => {
+  st.title = e.target.value;
+  renderShare();
+});
+$("pl-share").addEventListener("click", (e) => {
+  const el = e.target.closest("[data-share]");
+  if (!el) return;
+  const method = el.dataset.share;
+  track("share_clicked", { method });
+  if (["google", "outlook", "outlook_work"].includes(method)) track("calendar_link_clicked", { method });
+  if (method === "ics") track("ics_downloaded");
 });
 $("pl-best").addEventListener("click", (e) => {
   const b = e.target.closest(".bt");
@@ -799,12 +830,21 @@ async function start() {
 
   $("pl-f12").setAttribute("aria-pressed", String(st.fmt === 12));
   $("pl-f24").setAttribute("aria-pressed", String(st.fmt === 24));
-  st.date = today(homeTz());
+  // A slot link (/meeting/) opens on its date with its hours selected.
+  const slot = json("planner-slot");
+  st.date = slot ? parts(homeTz(), slot.start) : today(homeTz());
+  if (slot) st.date = { y: st.date.y, m: st.date.m, d: st.date.d };
   st.strip = st.date;
   await ensureZones();
   const first = computeDay(rows(), st.date, homeTz());
-  const best = bestWindows(first.score).windows;
-  st.s = st.e = best.length ? best[0][0] : Math.max(0, Math.min(23, Math.floor((Date.now() - first.t0) / H)));
+  if (slot) {
+    const a = Math.max(0, Math.min(23, Math.floor((slot.start - first.t0) / H)));
+    st.s = a;
+    st.e = Math.max(a, Math.min(23, Math.ceil((slot.start + slot.minutes * 60000 - first.t0) / H) - 1));
+  } else {
+    const best = bestWindows(first.score).windows;
+    st.s = st.e = best.length ? best[0][0] : Math.max(0, Math.min(23, Math.floor((Date.now() - first.t0) / H)));
+  }
   st.focus = { r: 1, c: st.s + 1 };
   render();
   renderDst();

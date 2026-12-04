@@ -1,0 +1,26 @@
+{% load static %}<!DOCTYPE html>
+<html lang="en" class="theme-{{ theme }}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="color-scheme" content="{% if theme == 'auto' %}light dark{% else %}{{ theme }}{% endif %}">
+<title>World clock</title>
+<link rel="stylesheet" href="{% static 'css/embed.css' %}">
+</head>
+<body>
+<main>
+  <h1 class="sr">World clock</h1>
+  <ul class="clocks">
+    {% for c in clocks %}
+    <li>
+      <span class="name">{{ c.city.name }}</span>
+      <span class="time" data-clock data-fmt="{{ fmt }}" data-short data-offset="{{ c.offset }}" data-change-at="{{ c.change_at }}" data-offset-after="{{ c.offset_after }}">–</span>
+    </li>
+    {% endfor %}
+  </ul>
+  <p class="by">Powered by <a href="{{ home }}" target="_blank" rel="noopener">{{ SITE_NAME }}</a></p>
+</main>
+<script type="module" src="{% static 'js/clock.js' %}"></script>
+</body>
+</html>

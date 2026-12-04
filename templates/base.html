@@ -67,12 +67,26 @@
         <li><a class="inline-block py-2 underline" href="/contact/">Contact</a></li>
         <li><a class="inline-block py-2 underline" href="/privacy/">Privacy</a></li>
         <li><a class="inline-block py-2 underline" href="/terms/">Terms</a></li>
+        <li><a class="inline-block py-2 underline" href="/widget/">Clock widget</a></li>
+        {% if GA4_MEASUREMENT_ID %}<li><button type="button" id="consent-open" class="py-2 underline">Cookie settings</button></li>{% endif %}
       </ul>
       {% block footer %}
       <p>City data from <a class="underline" href="https://www.geonames.org/">GeoNames</a>, licensed under <a class="underline" href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Time zone rules from the <a class="underline" href="https://www.iana.org/time-zones">IANA time zone database</a>.</p>
       {% endblock %}
     </div>
   </footer>
+  {% if GA4_MEASUREMENT_ID %}
+  <div id="consent" role="region" aria-label="Cookie choice" class="fixed inset-x-0 bottom-0 z-40 border-t border-slate-300 bg-white px-4 py-3 shadow-lg dark:border-slate-700 dark:bg-slate-900" hidden>
+    <div class="mx-auto flex max-w-6xl flex-wrap items-center gap-3">
+      <p class="flex-1 text-sm">May we use Google Analytics cookies to count visits and see which features are used? Nothing is set unless you accept. <a class="underline" href="/privacy/">Privacy</a></p>
+      <div class="flex gap-2">
+        <button type="button" id="consent-accept" class="h-11 min-w-24 rounded-lg border border-slate-900 px-4 font-semibold dark:border-slate-100">Accept</button>
+        <button type="button" id="consent-reject" class="h-11 min-w-24 rounded-lg border border-slate-900 px-4 font-semibold dark:border-slate-100">Reject</button>
+      </div>
+    </div>
+  </div>
+  <script src="{% static 'js/consent.js' %}" data-ga="{{ GA4_MEASUREMENT_ID }}" defer></script>
+  {% endif %}
   {% block scripts %}{% endblock %}
 </body>
 </html>

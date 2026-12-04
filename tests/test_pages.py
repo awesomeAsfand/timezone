@@ -25,6 +25,7 @@ PAGES = {
     "/contact/": "Contact",
     "/privacy/": "Privacy",
     "/terms/": "Terms of use",
+    "/widget/": "Free world clock widget for your website",
 }
 
 
@@ -65,6 +66,7 @@ def test_page_types_render_with_title_canonical_and_robots(client, url, title):
         ("/time/london/", "London is on Greenwich Mean Time (GMT, UTC+0) now."),
         ("/london-to-new-york/", "London is 5 hours ahead of New York City now;"),
         ("/pst-to-ist/", "PST (Pacific Standard Time, UTC−8) is 13 hours 30 minutes behind IST"),
+        ("/widget/", "Add live clocks for up to 6 cities to any website"),
     ],
 )
 def test_answer_sentence_and_questions_are_in_the_server_html(client, monkeypatch, url, answer):
@@ -74,7 +76,9 @@ def test_answer_sentence_and_questions_are_in_the_server_html(client, monkeypatc
     after_h1 = html.split("</h1>", 1)[1]
     first_paragraph = re.search(r"<p[^>]*>(.*?)</p>", after_h1, re.S).group(1)
     assert answer in first_paragraph
-    questions = re.findall(r"<h3[^>]*>(.*?)</h3>", html.split('id="qa-h"')[1])
+    questions = re.findall(
+        r"<h3[^>]*>(.*?)</h3>", html.split('id="qa-h"')[1].split("</section>")[0]
+    )
     assert 4 <= len(questions) <= 6
     faq = [
         json.loads(m)
@@ -124,11 +128,6 @@ def test_staff_can_preview_an_unpublished_page_but_it_is_noindex(client, django_
     html = html_of(client, page.path)
     assert "Preview: this page is not published" in html
     assert head(html, r'<meta name="robots" content="([^"]+)"') == "noindex, follow"
-
-
-def test_a_static_page_not_built_yet_is_404(client):
-    assert Page.objects.filter(kind=Page.STATIC, key="widget", published=True).exists()
-    assert client.get("/widget/").status_code == 404
 
 
 def test_sitemaps_list_published_pages_only_split_by_type(client):

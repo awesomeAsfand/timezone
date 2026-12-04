@@ -160,10 +160,8 @@ Every package and the reason it is here.
 - **The planner's styles live in `assets/css/site.css`**, scoped under `.pl`, with the
   prototype's colours as CSS variables and `light-dark()` for dark mode. Tailwind's watcher
   does not rebuild when an `@import`-ed file changes, so it is one file.
-- **Copy times, Google Calendar and Outlook links are the prototype's.** The full share
-  and schedule panel replaces them in Phase 5. Analytics calls (`city_added`,
-  `slot_selected`, `typed_time_converted`) go through a stub that does nothing until GA4 and
-  consent arrive in Phase 5.
+- **Copy times, Google Calendar and Outlook links were the prototype's.** Phase 5 replaced
+  them with the full share panel, and the analytics stub with consent-gated GA4.
 - **Browser tests run against one live server per session** on the test database with the
   150-city sample (pytest-django's own `live_server` empties the database after each test).
   The search rate limit is raised for the `e2e` service only.
@@ -221,3 +219,54 @@ Every package and the reason it is here.
   the pair in the full planner.
 - **Search without JavaScript**: `/search/?q=` (noindex) links each match's city page if it
   is live, otherwise the planner with that city. The 404 page offers the same search.
+
+## Implementation choices (Phase 5: sharing, calendar file, widget, analytics)
+
+- **Link formats** (checked 5 December 2026; none is an official, versioned API, so a broken
+  link is the first thing to check if someone reports one):
+  - Google Calendar: `calendar.google.com/calendar/render?action=TEMPLATE&text=&dates=START/END&details=`,
+    times as `20261207T090000Z`.
+  - Outlook: `outlook.live.com/calendar/0/action/compose?rru=addevent&subject=&startdt=&enddt=&body=`
+    for personal accounts and the same path on `outlook.office.com` for work or school
+    accounts. Times in ISO UTC. The older `/deeplink/compose` path is reported to fail.
+  - Gmail: `mail.google.com/mail/?view=cm&fs=1&su=&body=`.
+  - Email: `mailto:?subject=&body=` (spaces as `%20`, not `+`).
+  - WhatsApp: `wa.me/?text=` (no number: WhatsApp asks whom to send it to).
+  The builders are in `static/js/planner/share.js`; a browser test checks every link.
+- **Every message carries** the title (default "Meeting", at most 100 characters), each
+  city's date and local time, and the slot link.
+- **Slot links use slugs**: `/meeting/?c=karachi,london,new-york&d=2026-12-07&t=09:00Z&len=60`
+  (date and time in UTC, length 15 minutes to 24 hours). The brief's example uses short codes
+  (`khi,lon`); slugs need no new table, never change, and read clearly in the link. The page
+  is `noindex` with its canonical tag on `/meeting-planner/`. It writes each city's time in
+  the HTML and opens the planner with the slot selected, without replacing the visitor's own
+  saved list. The planner works in whole hours, so a hand-made link starting at :30 is
+  shown as the hours that contain it, and the page says so.
+- **`/ics/`** builds the file from the address (`start`, `end` as `2026-12-07T09:00Z`, `title`,
+  `c`), stores nothing, answers `400` with a reason for bad input, and is `noindex` and
+  disallowed in `robots.txt`. Times are UTC (`DTSTART:...Z`), so every calendar app converts
+  them; each city's local time is in the description. Lines are folded at 75 octets and text
+  is escaped per RFC 5545.
+- **GA4 uses Consent Mode v2 in its basic form**: Google's script is not requested at all
+  until the visitor presses Accept (the advanced form would load it at once and send
+  cookieless pings). Defaults are denied for all four consent types; Accept updates
+  `analytics_storage` to granted. The banner is shown to everyone (Phase 0 answer), with
+  equal Accept and Reject buttons; the choice is kept in local storage (`consent.v1`), and
+  "Cookie settings" in the footer reopens it. Rejecting after accepting deletes the `_ga`
+  cookies. With no `GA4_MEASUREMENT_ID` there is no banner and no analytics code.
+  `consent.js` is a plain file, not inline code, so the Phase 6 Content Security Policy can
+  forbid inline scripts.
+- **Events**: `city_added`, `slot_selected`, `typed_time_converted`, `calendar_link_clicked`
+  (with `method`), `ics_downloaded`, `widget_code_copied`, and `share_clicked` with `method`
+  (`google`, `outlook`, `outlook_work`, `ics`, `gmail`, `email`, `whatsapp`, `copy`,
+  `slot_link`). Nothing is sent before consent.
+- **The widget** (`/embed/clock/?c=london,dubai&fmt=24&theme=dark`): up to 6 cities, 12 or
+  24-hour, light, dark or automatic theme. It is the only path that may be framed:
+  `X-Frame-Options` is removed there and `Content-Security-Policy: frame-ancestors *` is set;
+  every other page keeps `DENY`. It loads one small CSS file and `clock.js`, no analytics and
+  no cookies, and is `noindex` (it is content for other sites). Like other pages it is cached
+  until the next clock change of a zone it shows. Unknown options fall back to defaults; a
+  `c=` naming no known city is `404`.
+- **`/widget/`** is a wave-1 page (now in `pages/registry.py`) with the builder, a live
+  preview, the code and four questions. Without JavaScript it shows the default cities and
+  their code.

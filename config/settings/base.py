@@ -1,8 +1,10 @@
 """Settings shared by every environment. Values come from environment variables."""
 
+import re
 from pathlib import Path
 
 import dj_database_url
+from django.core.exceptions import ImproperlyConfigured
 
 from config.env import env, env_bool, env_int, env_list
 
@@ -112,8 +114,10 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 # The admin lives at a non-default path in production (set DJANGO_ADMIN_URL).
 ADMIN_URL = env("DJANGO_ADMIN_URL", "admin/")
 
-# Google Analytics 4. Empty means no analytics code is loaded at all.
+# Google Analytics 4 (behind the consent banner). Empty means no analytics code, no banner.
 GA4_MEASUREMENT_ID = env("GA4_MEASUREMENT_ID", "")
+if GA4_MEASUREMENT_ID and not re.fullmatch(r"G-[A-Z0-9]{4,20}", GA4_MEASUREMENT_ID):
+    raise ImproperlyConfigured("GA4_MEASUREMENT_ID must look like G-XXXXXXXXXX.")
 
 # The request header holding the visitor's real IP, set by the proxy in front of Django
 # (Caddy passes Cloudflare's CF-Connecting-IP). Empty: use the connection's address.

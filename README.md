@@ -88,14 +88,17 @@ config/            settings (base, local, test, production), URLs, WSGI
 accounts/          the custom user model (staff only at launch)
 core/              health check, rate limiting
 pages/             every public page: city, pair, zone-pair and static pages, sitemaps,
-                   robots.txt, llms.txt, publishing waves (Page model), page cache
+                   robots.txt, llms.txt, publishing waves (Page model), page cache,
+                   slot links, .ics files and the widget (extras.py, share.py)
 places/            countries, regions, cities, weekends, importers, city search API
 zones/             time maths (timemath.py), zone abbreviations, /api/zones/
 data/              reviewed data tables (CSV) and the 150-city sample
 templates/         Django templates
 assets/css/        Tailwind source; built into static/css/site.css
 static/js/planner/ the meeting planner (plain ES modules, no build step)
-static/js/clock.js live clocks on city and pair pages
+static/js/clock.js live clocks on city and pair pages and in the widget
+static/js/consent.js GA4 behind the cookie banner (only when GA4_MEASUREMENT_ID is set)
+static/js/widget.js the widget builder on /widget/
 static/og/         social preview images, one per page type (make og-images)
 scripts/           one-off tools (og_images.py)
 static/            static files (built CSS is not committed)
@@ -158,6 +161,34 @@ which it used. **Testing a change:** `make test` for the Python side, then `make
 also runs the planner's JavaScript against `tests/fixtures/time_cases.json`. After editing
 the planner, look at it in light and dark mode and at phone width.
 
+## Sharing, calendar files and the widget
+
+Under the selected slot, the planner offers a meeting title and these actions: Google
+Calendar, Outlook (personal), Outlook (work or school), an `.ics` file for Apple Calendar and
+other apps, Gmail, any email app, WhatsApp, copy the times, and copy a link to the slot.
+
+| Address | What it is |
+| --- | --- |
+| `/meeting/?c=karachi,london&d=2026-12-07&t=09:00Z&len=60` | A shared slot: each city's time, and the planner with that slot selected. `noindex`, canonical to `/meeting-planner/` |
+| `/ics/?start=2026-12-07T09:00Z&end=2026-12-07T10:00Z&title=Sync&c=karachi,london` | A calendar file for the slot. Nothing is stored |
+| `/widget/` | The page where visitors build the clock widget and copy its code |
+| `/embed/clock/?c=london,dubai&fmt=24&theme=dark` | The widget itself, the only page other sites may frame. No analytics, no cookies |
+
+The link formats for Google, Outlook, Gmail and WhatsApp are not official APIs and change
+now and then. If one stops working, check `static/js/planner/share.js` against the service
+(see docs/decisions.md for the formats in use), then run `make e2e`.
+
+## Analytics and the cookie banner
+
+Set `GA4_MEASUREMENT_ID` (from Google Analytics: Admin, Data streams, your web stream) in the
+server's `.env`. Without it there is no analytics code and no banner. With it, every visitor
+sees a banner with Accept and Reject; nothing is loaded from Google until they accept, and
+"Cookie settings" in the footer lets them change their mind. The Privacy page switches to the
+version that lists GA4 and its cookies. Events sent: `city_added`, `slot_selected`,
+`typed_time_converted`, `calendar_link_clicked`, `ics_downloaded`, `widget_code_copied` and
+`share_clicked` (with `method`). To see them, use GA4's Realtime or DebugView report after
+accepting the banner yourself.
+
 ## Pages and publishing
 
 | Page | Address | Built from |
@@ -166,7 +197,7 @@ the planner, look at it in light and dark mode and at phone width.
 | City | `/time/london/` | the top cities in `data/top_cities.csv` |
 | City pair | `/london-to-new-york/` | every ordered pair of the 100 pair cities |
 | Zone pair | `/pst-to-ist/` | `data/abbreviation_pairs.csv` |
-| Static | `/about/`, `/how-it-works/`, `/contact/`, `/privacy/`, `/terms/` | templates in `templates/pages/static/` |
+| Static | `/about/`, `/how-it-works/`, `/contact/`, `/privacy/`, `/terms/`, `/widget/` | templates in `templates/pages/static/` (the widget page: `templates/pages/widget.html`) |
 
 Every page has a row in the `Page` table. A page is public only when it is published;
 otherwise it is 404 (staff see a preview), and it is left out of links, sitemaps and

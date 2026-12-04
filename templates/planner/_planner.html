@@ -68,10 +68,27 @@ optionally planner_title and planner_intro.
           <button type="button" class="btn" id="pl-lm" aria-label="Shorter">−</button><b class="num" id="pl-slen"></b><button type="button" class="btn" id="pl-lp" aria-label="Longer">+</button>
         </div>
         <table class="tl"><caption class="sr-only">Each city’s time in the selected slot</caption><tbody id="pl-stab"></tbody></table>
-        <div class="acts">
-          <button type="button" class="btn pri" id="pl-copy">Copy times</button>
-          <a id="pl-gcal" target="_blank" rel="noopener" href="https://calendar.google.com/">Google Calendar</a>
-          <a id="pl-ocal" target="_blank" rel="noopener" href="https://outlook.live.com/calendar/">Outlook</a>
+        <div class="share" id="pl-share">
+          <label for="pl-title" class="sub">Meeting title</label>
+          <input id="pl-title" class="ttl" maxlength="100" placeholder="Meeting" autocomplete="off">
+          <h3 class="sh" id="pl-sh-cal">Add to a calendar</h3>
+          <div class="acts" role="group" aria-labelledby="pl-sh-cal">
+            <a data-share="google" target="_blank" rel="noopener" href="https://calendar.google.com/">Google Calendar</a>
+            <a data-share="outlook" target="_blank" rel="noopener" href="https://outlook.live.com/calendar/">Outlook</a>
+            <a data-share="outlook_work" target="_blank" rel="noopener" href="https://outlook.office.com/calendar/">Outlook (work or school)</a>
+            <a data-share="ics" href="/ics/" download="meeting.ics">Apple Calendar and others (.ics)</a>
+          </div>
+          <h3 class="sh" id="pl-sh-send">Send the times</h3>
+          <div class="acts" role="group" aria-labelledby="pl-sh-send">
+            <a data-share="gmail" target="_blank" rel="noopener" href="https://mail.google.com/">Gmail</a>
+            <a data-share="email" href="mailto:">Email</a>
+            <a data-share="whatsapp" target="_blank" rel="noopener" href="https://wa.me/">WhatsApp</a>
+          </div>
+          <div class="acts">
+            <button type="button" class="btn pri" id="pl-copy" data-share="copy">Copy times</button>
+            <button type="button" class="btn" id="pl-link" data-share="slot_link">Copy link to this slot</button>
+          </div>
+          <p class="sub" id="pl-shmsg" role="status"></p>
         </div>
       </div>
       <div class="panel" aria-labelledby="pl-bh">
@@ -126,3 +143,4 @@ optionally planner_title and planner_intro.
 {{ planner_seed|json_script:"planner-seed" }}
 {{ planner_defaults|json_script:"planner-defaults" }}
 {{ planner_preload|json_script:"planner-preload" }}
+{% if planner_slot %}{{ planner_slot|json_script:"planner-slot" }}{% endif %}

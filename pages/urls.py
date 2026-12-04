@@ -1,7 +1,7 @@
 from django.conf import settings
 from django.urls import path, re_path
 
-from . import views
+from . import extras, views
 
 app_name = "pages"
 
@@ -15,6 +15,10 @@ urlpatterns = [
     path("privacy/", views.static_page, {"key": "privacy"}, name="privacy"),
     path("terms/", views.static_page, {"key": "terms"}, name="terms"),
     path("search/", views.search, name="search"),
+    path("meeting/", extras.meeting, name="meeting"),
+    path("ics/", extras.ics_file, name="ics"),
+    path("widget/", extras.widget, name="widget"),
+    path("embed/clock/", extras.embed_clock, name="embed_clock"),
     path("robots.txt", views.robots_txt, name="robots"),
     path("llms.txt", views.llms_txt, name="llms"),
     path("sitemap.xml", views.sitemap_index, name="sitemap_index"),

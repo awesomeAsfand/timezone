@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% load static %}
+{% block content %}
+{% include "pages/_crumbs.html" %}
+<h1 class="text-3xl font-bold sm:text-4xl">World clock widget</h1>
+<p class="mt-3 max-w-3xl text-lg">Add live clocks for up to {{ max }} cities to any website with one line of code. The widget is free, sets no cookies and follows each city's clock changes.</p>
+{% include "pages/_updated.html" %}
+
+<section aria-labelledby="build-h" class="mt-10" id="widget" data-max="{{ max }}">
+  <h2 id="build-h" class="text-2xl font-bold">Build your widget</h2>
+  <noscript><p class="mt-2">Choosing cities needs JavaScript. Without it, the code below shows the cities listed.</p></noscript>
+  <div class="mt-4 grid gap-8 lg:grid-cols-2">
+    <div class="space-y-6">
+      <div>
+        <h3 class="text-lg font-semibold" id="w-cities-h">Cities</h3>
+        <ol class="mt-2 space-y-2" id="w-list" aria-labelledby="w-cities-h">
+          {% for c in cities %}
+          <li class="flex items-center justify-between gap-3 rounded-lg border border-slate-300 px-3 dark:border-slate-700" data-slug="{{ c.slug }}">
+            <span>{{ c.name }}, {{ c.country.name }}</span>
+            <button type="button" class="h-11 px-2 underline" data-remove="{{ c.slug }}" hidden>Remove<span class="sr-only"> {{ c.name }}</span></button>
+          </li>
+          {% endfor %}
+        </ol>
+        <form class="mt-3" id="w-addf" role="search" aria-label="Add a city" hidden>
+          <label for="w-q" class="text-sm">Add a city</label>
+          <div class="mt-1 flex gap-2">
+            <input id="w-q" type="search" autocomplete="off" class="h-11 flex-1 rounded-lg border border-slate-300 bg-white px-3 text-base text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
+            <button class="h-11 rounded-lg border border-slate-300 px-4 dark:border-slate-700">Find</button>
+          </div>
+          <ul class="mt-2 space-y-1" id="w-results" aria-label="Matching cities"></ul>
+          <p class="mt-1 text-sm" id="w-msg" role="status"></p>
+        </form>
+      </div>
+
+      <fieldset id="w-fmt">
+        <legend class="text-lg font-semibold">Clock format</legend>
+        <div class="mt-2 flex gap-6">
+          <label class="flex min-h-11 items-center gap-2"><input type="radio" name="fmt" value="12"{% if fmt == "12" %} checked{% endif %}> 3:05 pm</label>
+          <label class="flex min-h-11 items-center gap-2"><input type="radio" name="fmt" value="24"{% if fmt == "24" %} checked{% endif %}> 15:05</label>
+        </div>
+      </fieldset>
+
+      <fieldset id="w-theme">
+        <legend class="text-lg font-semibold">Theme</legend>
+        <div class="mt-2 flex flex-wrap gap-6">
+          <label class="flex min-h-11 items-center gap-2"><input type="radio" name="theme" value="auto"{% if theme == "auto" %} checked{% endif %}> Follows the visitor's setting</label>
+          <label class="flex min-h-11 items-center gap-2"><input type="radio" name="theme" value="light"{% if theme == "light" %} checked{% endif %}> Light</label>
+          <label class="flex min-h-11 items-center gap-2"><input type="radio" name="theme" value="dark"{% if theme == "dark" %} checked{% endif %}> Dark</label>
+        </div>
+      </fieldset>
+    </div>
+
+    <div class="space-y-6">
+      <div>
+        <h3 class="text-lg font-semibold">Preview</h3>
+        <iframe id="w-preview" class="mt-2 rounded-lg border border-slate-300 dark:border-slate-700" src="/embed/clock/?{{ query }}" title="World clock preview" width="320" height="{{ height }}"></iframe>
+      </div>
+      <div>
+        <label for="w-code" class="text-lg font-semibold">Code to paste into your page</label>
+        <textarea id="w-code" readonly rows="4" class="mt-2 w-full rounded-lg border border-slate-300 bg-slate-50 p-3 font-mono text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">{{ code }}</textarea>
+        <div class="mt-2 flex items-center gap-3">
+          <button type="button" id="w-copy" class="h-11 rounded-lg bg-slate-900 px-4 text-white dark:bg-slate-100 dark:text-slate-900" hidden>Copy code</button>
+          <p class="text-sm" id="w-copied" role="status"></p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+{% include "pages/_qa.html" %}
+{% endblock %}
+
+{% block scripts %}<script type="module" src="{% static 'js/widget.js' %}"></script>{% endblock %}

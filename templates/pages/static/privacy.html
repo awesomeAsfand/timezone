@@ -1,17 +1,40 @@
 {% extends "pages/static/_page.html" %}
 {% block h1 %}Privacy{% endblock %}
 {% block body %}
-<p class="mt-4 text-lg">This site does not ask for your name or email, has no accounts, and does not sell or share data.</p>
+<p class="mt-4 text-lg">This site does not ask for your name or email, has no accounts, and does not sell data.{% if GA4_MEASUREMENT_ID %} It uses Google Analytics only if you accept.{% else %} It runs no analytics and sets no cookies.{% endif %}</p>
 
 <h2 class="mt-8 text-2xl font-bold">What is kept in your browser</h2>
 <p class="mt-2">The meeting planner keeps your list of cities, your clock format (am/pm or 24-hour) and any work hours or weekend days you changed in your browser's local storage, under the name <code>planner.v1</code>. It never leaves your device. Clear it by clearing this site's data in your browser.</p>
 <p class="mt-2">The planner also puts your city list in the page address (after the <code>#</code>) so a copied link opens the same cities. That part of an address is not sent to the server.</p>
+{% if GA4_MEASUREMENT_ID %}<p class="mt-2">Your answer to the cookie question is kept in local storage too, under <code>consent.v1</code>, so you are not asked on every page.</p>{% endif %}
 
 <h2 class="mt-8 text-2xl font-bold">What the server receives</h2>
 <p class="mt-2">Like any website, the server receives each request: the page address, your IP address and your browser's user agent. When you search for a city, the text you type is sent to find matches. Requests are used to serve pages and to limit abuse, and server logs are not shared.</p>
+<p class="mt-2">Shared meeting links (<code>/meeting/</code>) and calendar files (<code>/ics/</code>) carry the cities, time and title in the address. The server builds the page or file from the address and stores nothing.</p>
 
 <h2 class="mt-8 text-2xl font-bold">Cookies and analytics</h2>
+{% if GA4_MEASUREMENT_ID %}
+<p class="mt-2">With your permission, this site uses Google Analytics 4, run by Google, to count visits and see which features are used (for example how often a city is added or a calendar link is used). Nothing is loaded from Google until you press Accept on the cookie banner. If you accept, Google Analytics sets these cookies:</p>
+<div class="mt-3 overflow-x-auto">
+<table class="w-full border-collapse text-left">
+  <caption class="sr-only">Cookies set by Google Analytics after you accept</caption>
+  <thead><tr class="border-b border-slate-300 dark:border-slate-700"><th scope="col" class="py-2 pr-4">Cookie</th><th scope="col" class="py-2 pr-4">Purpose</th><th scope="col" class="py-2">Kept for</th></tr></thead>
+  <tbody>
+    <tr class="border-b border-slate-200 dark:border-slate-800"><td class="py-2 pr-4"><code>_ga</code></td><td class="py-2 pr-4">Tells one visitor from another</td><td class="py-2">2 years</td></tr>
+    <tr class="border-b border-slate-200 dark:border-slate-800"><td class="py-2 pr-4"><code>_ga_&lt;id&gt;</code></td><td class="py-2 pr-4">Keeps track of a visit</td><td class="py-2">2 years</td></tr>
+  </tbody>
+</table>
+</div>
+<p class="mt-2">Browsers may delete them sooner (Chrome after at most 400 days, Safari after 7 days). Google's own use of the data is described in <a class="underline" href="https://policies.google.com/technologies/partner-sites">How Google uses information from sites that use its services</a>.</p>
+<h3 class="mt-6 text-lg font-semibold">How to opt out</h3>
+<ul class="mt-2 list-disc space-y-1 pl-6">
+  <li>Press Reject on the banner, or change your answer at any time with <button type="button" class="underline" data-consent-open>Cookie settings</button> at the bottom of every page. Rejecting after accepting stops Google Analytics and deletes its cookies.</li>
+  <li>Google offers a <a class="underline" href="https://tools.google.com/dlpage/gaoptout">browser add-on that blocks Google Analytics</a> on every site.</li>
+</ul>
+<p class="mt-2">The clock widget that other sites embed never loads analytics or sets cookies.</p>
+{% else %}
 <p class="mt-2">This site sets no cookies for visitors and runs no analytics. If that changes, this page will be updated first and you will be asked before any analytics cookie is set.</p>
+{% endif %}
 
 <h2 class="mt-8 text-2xl font-bold">Questions</h2>
 <p class="mt-2">See the <a class="underline" href="/contact/">contact page</a>.</p>
