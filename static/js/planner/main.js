@@ -153,7 +153,10 @@ function render() {
   h += `<div class="sel" id="pl-sel" aria-hidden="true"></div>`;
   const ni = (now - V.t0) / H;
   if (ni >= 0 && ni < 24) {
-    h += `<div class="now" aria-hidden="true" style="grid-column:${2 + Math.floor(ni)};grid-row:2/${n + 2}"><i style="left:${((ni % 1) * 100).toFixed(1)}%"></i></div>`;
+    // Give both grid lines: for an absolutely positioned item, a missing end line means the
+    // grid's far edge, not one column, and the line would land hours too late.
+    const col = 2 + Math.floor(ni);
+    h += `<div class="now" aria-hidden="true" style="grid-column:${col}/${col + 1};grid-row:2/${n + 2}"><i style="left:${((ni % 1) * 100).toFixed(1)}%"></i></div>`;
   }
   grid.innerHTML = h;
   placeSel();

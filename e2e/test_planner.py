@@ -283,3 +283,14 @@ def test_api_answers_are_never_indexed(page):
     response = page.request.get("/api/zones/?tz=Asia/Karachi&from=2026-12-01&to=2027-01-01")
     assert response.headers["x-robots-tag"] == "noindex"
     assert re.match(r"^\d{4}[a-z]$", response.json()["tzdata"])
+
+
+def test_current_time_line_sits_inside_its_hour(page):
+    # 00:10 on a Saturday in Karachi: the line belongs a sixth of the way into the first hour.
+    page.clock.install(time="2026-12-04T19:10:00Z")
+    open_planner(page, "karachi,london,new-york")
+
+    line = page.locator("#pl-grid .now i").bounding_box()
+    first = page.locator('#pl-grid .c[data-r="1"][data-i="0"]').bounding_box()
+    assert first["x"] <= line["x"] <= first["x"] + first["width"]
+    assert line["x"] - first["x"] == pytest.approx(first["width"] / 6, abs=2)
