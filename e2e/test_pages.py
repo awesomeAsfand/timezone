@@ -44,7 +44,6 @@ def test_pair_page_planner_leaves_the_saved_list_alone(page, errors):
     assert page.evaluate("() => location.hash") == ""
     saved = json.loads(page.evaluate("() => localStorage.getItem('planner.v1')"))
     assert saved["list"] == ["tokyo", "dubai"]
-    expect(page.locator("#pl-open")).to_have_attribute("href", "/meeting-planner/#london,new-york")
     assert errors == []
 
 
@@ -116,7 +115,16 @@ def test_zone_pair_page_shows_the_planner_with_its_zones(page, errors):
     expect(page.locator("#pl-grid .nm b")).to_have_text(["PST", "IST"])
     expect(page.locator("#pl-grid [role=gridcell]")).to_have_count(2 * 24)
     expect(page.locator("#pl-grid .nm .pill").nth(1)).to_have_text("+13:30h")
-    expect(page.locator("#pl-open")).to_have_attribute("href", "/meeting-planner/#tz-pst,tz-ist")
     results = Axe().run(page)
     assert results.violations_count == 0, results.generate_report()
+    assert errors == []
+
+
+def test_home_link_groups_open_when_chosen(page, errors):
+    page.goto("/")
+    link = page.locator('a[href="/london-to-new-york/"]')
+    expect(link).to_be_hidden()
+    page.get_by_text("Time differences between cities").click()
+    expect(link).to_be_visible()
+    expect(link).to_have_accessible_name("London to New York City time")
     assert errors == []

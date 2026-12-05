@@ -6,31 +6,41 @@
 <main id="main">
   {% include "planner/_planner.html" with planner_title="World clock and meeting planner" %}
 
-  {% if cities or city_pairs or zone_pairs %}
+  {% comment %}Links to every wave-1 page (the brief), grouped: cities by continent, zone and
+  city pairs by where they start, each group collapsed (still in the HTML, so search engines
+  read every link). Inside a group the link text is the destination only; the
+  hidden words give each link its full name ("London to Dubai time").{% endcomment %}
+  {% if city_groups or pair_groups or zone_groups %}
   <div class="lcards">
-    {% if cities %}
-    <section class="lcard" aria-labelledby="cities-h">
-      <h2 id="cities-h">Time in major cities</h2>
-      <ul>
-        {% for p in cities %}<li><a class="chipl" href="{{ p.path }}">{{ p.city.name }}</a></li>{% endfor %}
-      </ul>
-    </section>
+    {% if city_groups %}
+    <details class="lcard">
+      <summary><h2>Time in major cities</h2><span class="cnt">{{ city_count }} cities</span><svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m6 9 6 6 6-6"/></svg></summary>
+      <dl class="grp">
+        {% for label, pages in city_groups %}
+        <div><dt>{{ label }}</dt><dd><ul>{% for p in pages %}<li><a href="{{ p.path }}"><span class="sr-only">Time in </span>{{ p.city.name }}</a></li>{% endfor %}</ul></dd></div>
+        {% endfor %}
+      </dl>
+    </details>
     {% endif %}
-    {% if zone_pairs %}
-    <section class="lcard" aria-labelledby="zones-h">
-      <h2 id="zones-h">Time zone converters</h2>
-      <ul>
-        {% for p in zone_pairs %}<li><a class="chipl" href="{{ p.path }}">{{ p.zone_pair.from_slug|upper }} to {{ p.zone_pair.to_slug|upper }}</a></li>{% endfor %}
-      </ul>
-    </section>
+    {% if zone_groups %}
+    <details class="lcard">
+      <summary><h2>Time zone converters</h2><span class="cnt">{{ zone_count }} converters</span><svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m6 9 6 6 6-6"/></svg></summary>
+      <dl class="grp">
+        {% for abbr, pages in zone_groups %}
+        <div><dt>{{ abbr|upper }} to</dt><dd><ul>{% for p in pages %}<li><a href="{{ p.path }}"><span class="sr-only">{{ abbr|upper }} to </span>{{ p.zone_pair.to_slug|upper }}</a></li>{% endfor %}</ul></dd></div>
+        {% endfor %}
+      </dl>
+    </details>
     {% endif %}
-    {% if city_pairs %}
-    <section class="lcard wide" aria-labelledby="pairs-h">
-      <h2 id="pairs-h">Time differences between cities</h2>
-      <ul class="plain">
-        {% for p in city_pairs %}<li><a href="{{ p.path }}">{{ p.city.name }} to {{ p.city_b.name }} time</a></li>{% endfor %}
-      </ul>
-    </section>
+    {% if pair_groups %}
+    <details class="lcard">
+      <summary><h2>Time differences between cities</h2><span class="cnt">{{ pair_count }} city pairs</span><svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m6 9 6 6 6-6"/></svg></summary>
+      <dl class="grp cols">
+        {% for city, pages in pair_groups %}
+        <div><dt>{{ city.name }} to</dt><dd><ul>{% for p in pages %}<li><a href="{{ p.path }}"><span class="sr-only">{{ city.name }} to </span>{{ p.city_b.name }}<span class="sr-only"> time</span></a></li>{% endfor %}</ul></dd></div>
+        {% endfor %}
+      </dl>
+    </details>
     {% endif %}
   </div>
   {% endif %}

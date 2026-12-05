@@ -9,7 +9,7 @@ import { MAX_CITIES, hashFor, load, save, saveFormat, slugsFromHash } from "./st
 import { cleanTitle, icsPath, message, shareLinks, slotPath } from "./share.js";
 import {
   DAY, H, MIN, MON, WD, addDays, clock, covers, dateLabel, dayMs, diffLabel, hm, isoWeekday,
-  loadZones, nextChange, offset, pad, parts, sameDay, timeAt, toInstant, today,
+  loadZones, offset, pad, parts, sameDay, timeAt, toInstant, today,
 } from "./time.js";
 
 const root = document.getElementById("planner");
@@ -75,8 +75,6 @@ function remember() {
   if (embedded) {
     // A city-pair page: its two cities are the page's subject, not the visitor's list.
     saveFormat(st.fmt);
-    const link = $("pl-open");
-    if (link) link.href = "/meeting-planner/" + hashFor(st.list);
     return;
   }
   save(st);
@@ -111,12 +109,14 @@ async function ensureZones() {
   renderSource();
 }
 
+// Normally silent (the version is on /how-it-works/); a warning only when the planner had to
+// fall back to the browser's own rules, which can be out of date on an old device.
 function renderSource() {
-  $("pl-src").textContent = st.usingBrowser
+  const el = $("pl-src");
+  el.textContent = st.usingBrowser
     ? "Times are from your browser's time zone rules, because the server could not be reached."
-    : st.tzdata
-      ? `Times are from the IANA time zone database, version ${st.tzdata}.`
-      : "";
+    : "";
+  el.hidden = !st.usingBrowser;
 }
 
 // ------------------------------------------------------------------- grid
@@ -358,58 +358,10 @@ function renderPanels() {
     : "";
 }
 
-// ------------------------------------------------------------ clock changes
-
-function rel(m) {
-  return m === 0 ? "level with" : m < 0 ? `${hm(-m)} behind` : `${hm(m)} ahead of`;
-}
-
-function renderDst() {
-  const now = Math.floor(Date.now() / MIN) * MIN;
-  const ht = homeTz();
-  const hn = homeName();
-  const seen = new Set();
-  const items = [];
-  const none = [];
-  for (const k of st.list) {
-    const c = city(k);
-    if (seen.has(c.timezone)) continue;
-    seen.add(c.timezone);
-    const ch = nextChange(c.timezone, now);
-    if (ch) items.push({ c, ch, home: k === homeKey() });
-    else none.push(c.name);
-  }
-  items.sort((x, y) => x.ch.t - y.ch.t);
-  $("pl-dst").innerHTML = items.map(({ c, ch, home }) => {
-    const d = ch.o1 - ch.o0;
-    const amt = hm(Math.abs(d));
-    const w = new Date(ch.t + ch.o0 * MIN);
-    const wall = clock(w.getUTCHours(), w.getUTCMinutes(), st.fmt);
-    const soon = ch.t - now < 120 * DAY;
-    const p = parts(c.timezone, ch.t);
-    let gap;
-    if (home) {
-      gap = `This is your home city, so the gap to every city that doesn't change that day moves by ${amt}.`;
-    } else {
-      const hb = offset(ht, ch.t - MIN);
-      const ha = offset(ht, ch.t);
-      const gb = ch.o0 - hb;
-      const ga = ch.o1 - ha;
-      const shift = (ha - hb) - d;
-      gap = gb === ga
-        ? `${hn} changes at the same time, so the gap stays the same.`
-        : `Then ${c.name} is ${rel(ga)} ${hn}, instead of ${hm(Math.abs(gb))}. A recurring meeting set in ${c.name} time moves ${hm(Math.abs(shift))} ${shift < 0 ? "earlier" : "later"} for ${hn}.`;
-    }
-    return `<li><div class="dt${soon ? " soon" : ""}">${p.d} ${MON[p.m]}<small>${WD[p.wd]} ${p.y}${soon ? " · within 4 months" : ""}</small></div><div><b>${esc(c.name)} clocks go ${d > 0 ? "forward" : "back"} ${amt}</b> at ${wall} local time.<p>${esc(gap)}</p></div></li>`;
-  }).join("");
-  $("pl-nodst").textContent = none.length ? `No clock changes in the next year: ${none.join(", ")}.` : "";
-}
-
 async function changed() {
   remember();
   await ensureZones();
   render();
-  renderDst();
 }
 
 // ------------------------------------------------------------ grid events
@@ -542,7 +494,6 @@ function setFmt(f) {
   $("pl-f24").setAttribute("aria-pressed", String(f === 24));
   remember();
   render();
-  renderDst();
 }
 $("pl-f12").addEventListener("click", () => setFmt(12));
 $("pl-f24").addEventListener("click", () => setFmt(24));
@@ -936,7 +887,6 @@ async function start() {
   }
   st.focus = { r: 1, c: st.s + 1 };
   render();
-  renderDst();
   remember();
   root.dataset.ready = "true";
   requestAnimationFrame(scrollToSel);

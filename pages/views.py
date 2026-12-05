@@ -258,6 +258,49 @@ def _static_seo(page: Page, preview: bool, title: str, description: str, **kwarg
     )
 
 
+# Home page link groups, west to east. Continents are GeoNames' (so Istanbul is in Asia).
+CONTINENTS = [
+    (("NA", "SA"), "Americas"),
+    (("EU",), "Europe"),
+    (("AF",), "Africa"),
+    (("AS",), "Asia"),
+    (("OC",), "Oceania"),
+]
+
+
+def _group(pages, key):
+    """Pages grouped by key, groups in the order of their first page."""
+    groups = {}
+    for p in pages:
+        groups.setdefault(key(p), []).append(p)
+    return list(groups.items())
+
+
+def home_groups(wave1):
+    """The home page's links to every wave-1 page, grouped so they can be scanned: cities by
+    continent, city pairs by their first city, zone pairs by their first abbreviation."""
+    cities = [p for p in wave1 if p.kind == Page.CITY]
+    by_continent = []
+    for codes, label in CONTINENTS:
+        found = [p for p in cities if p.city.country.continent in codes]
+        if found:
+            by_continent.append((label, found))
+    placed = {p.pk for _, found in by_continent for p in found}
+    rest = [p for p in cities if p.pk not in placed]
+    if rest:
+        by_continent.append(("Other", rest))
+    return {
+        "city_count": len(cities),
+        "zone_count": sum(p.kind == Page.ZONE_PAIR for p in wave1),
+        "pair_count": sum(p.kind == Page.CITY_PAIR for p in wave1),
+        "city_groups": by_continent,
+        "pair_groups": _group([p for p in wave1 if p.kind == Page.CITY_PAIR], lambda p: p.city),
+        "zone_groups": _group(
+            [p for p in wave1 if p.kind == Page.ZONE_PAIR], lambda p: p.zone_pair.from_slug
+        ),
+    }
+
+
 def home(request):
     page, preview = _static_find(request, "home")
 
@@ -266,7 +309,7 @@ def home(request):
             Page.objects.live()
             .filter(wave=1)
             .exclude(kind=Page.STATIC)
-            .select_related("city", "city_b", "zone_pair")
+            .select_related("city__country", "city_b", "zone_pair")
             .order_by("priority")
         )
         seo = _static_seo(
@@ -280,9 +323,7 @@ def home(request):
         )
         context = {
             "seo": seo,
-            "cities": [p for p in wave1 if p.kind == Page.CITY],
-            "city_pairs": [p for p in wave1 if p.kind == Page.CITY_PAIR],
-            "zone_pairs": [p for p in wave1 if p.kind == Page.ZONE_PAIR],
+            **home_groups(wave1),
             **planner_context(),
         }
         return "pages/home.html", context, None

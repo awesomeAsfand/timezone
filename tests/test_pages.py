@@ -192,7 +192,7 @@ def test_pair_page_planner_starts_with_its_two_cities(client):
     )
     assert preload == ["london", "new-york"]
     assert 'data-embedded="true"' in html
-    assert 'href="/meeting-planner/#london,new-york"' in html
+    assert 'id="pl-open"' not in html  # no link to the full planner under it any more
     assert len(re.findall(r"<h1[\s>]", html)) == 1
 
 
@@ -201,7 +201,7 @@ def test_planner_pages_render_without_javascript(client, url):
     html = html_of(client, url)
 
     # Headings and explanations are in the server's HTML; JavaScript fills in the figures.
-    for text in ["Selected slot", "Best times", "Clock changes ahead", 'role="grid"']:
+    for text in ["Selected slot", "Best times", 'role="grid"']:
         assert text in html
     assert 'type="module"' in html and "js/planner/main.js" in html
     assert "GeoNames" in html  # attribution required by the CC BY 4.0 licence
@@ -270,3 +270,33 @@ def test_zone_pair_with_a_shared_abbreviation_shows_every_meaning(client):
         "tz-ast-arabia",
         "tz-ist",
     ]
+
+
+def test_home_links_every_wave_1_page_in_groups(client):
+    html = html_of(client, "/")
+    wave1 = Page.objects.live().filter(wave=1).exclude(kind=Page.STATIC)
+    assert wave1.count() > 0
+    for page in wave1:
+        assert f'href="{page.path}"' in html, page.path
+    # Grouped: cities by continent, pairs by where they start, each link fully named.
+    assert "<dt>Europe</dt>" in html
+    assert "<dt>London to</dt>" in html
+    assert (
+        '<a href="/london-to-new-york/"><span class="sr-only">London to </span>New York City'
+        '<span class="sr-only"> time</span></a>'
+    ) in html
+
+
+def test_home_link_groups_start_collapsed(client):
+    html = html_of(client, "/")
+    assert html.count('<details class="lcard">') == 3  # closed, but the links are in the HTML
+    assert '<details class="lcard" open' not in html
+
+
+def test_zone_pair_with_utc_shows_both_rows(client):
+    Page.objects.filter(key="pst-to-utc").update(published=True)
+    cache.clear()
+    html = html_of(client, "/pst-to-utc/")
+    assert planner_rows(html) == ["tz-pst", "tz-utc"]
+    seed = re.search(r'<script id="planner-seed" type="application/json">(.*?)</script>', html)
+    assert {"tz-pst", "tz-utc"} <= {c["slug"] for c in json.loads(seed.group(1))}

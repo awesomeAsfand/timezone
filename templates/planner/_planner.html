@@ -2,7 +2,7 @@
 The meeting planner, laid out as in reference/Overlap Home Page (standalone-v1).html: a light
 heading, a card with the selected slot and its share buttons, a card with the time and city
 inputs, the hour grid in a card with the week strip on top, then the slot and best-time panels
-and the clock changes. Every heading and explanation is here in the HTML;
+. Every heading and explanation is here in the HTML;
 static/js/planner/main.js draws the grid and fills the panels.
 Context: planner_seed, planner_defaults, planner_preload (pages.planner.planner_context), and
 optionally planner_title and planner_intro for the heading block on the planner's own pages
@@ -83,6 +83,8 @@ zone pairs, a shared slot), which leaves the heading block out: the grid speaks 
         <li><i class="n"></i>Night</li><li><i class="t"></i>Early or evening</li><li><i class="d"></i>Daytime</li><li><i class="w"></i>Working hours</li><li><i class="d we"></i>Weekend</li><li><i class="lsel"></i>Selected</li>
         <li>Select a city’s name to set its hours and weekend, or to make it home. With the keyboard, use the arrow keys in the grid; Shift with left or right lengthens the slot.</li>
       </ul>
+      {# Shown only when the server's zone data could not be loaded (main.js renderSource). #}
+      <p class="note" id="pl-src" role="status" hidden></p>
     </div>
   </section>
 
@@ -119,26 +121,6 @@ zone pairs, a shared slot), which leaves the heading block out: the grid speaks 
         </div>
         {% if planner_extra %}{% include planner_extra %}{% endif %}
       </div>
-    </div>
-  </section>
-
-  <section class="band" aria-labelledby="pl-ch">
-    <div class="wrap dstwrap">
-      <div>
-        <h2 id="pl-ch" class="h2l">Clock changes ahead</h2>
-        <p class="note">When a city moves to or from daylight saving time, the gap to your other cities changes and recurring meetings shift. These are the next changes for your list.</p>
-      </div>
-      <div>
-        <ul class="dst" id="pl-dst"></ul>
-        <p class="note" id="pl-nodst"></p>
-      </div>
-    </div>
-  </section>
-
-  <section class="band foot">
-    <div class="wrap sub">
-      <p>{% if planner_preload %}Cities you add here are not kept; open the <a id="pl-open" class="plink" href="/meeting-planner/#{{ planner_preload|join:',' }}">full meeting planner</a> to keep a list.{% else %}Your list is kept in this browser and in the page address, so a copied link opens the same cities.{% endif %} Weekend days follow each country’s usual weekend; change any city’s days and hours from its name.</p>
-      <p id="pl-src"></p>
     </div>
   </section>
 

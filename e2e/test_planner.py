@@ -34,7 +34,7 @@ def test_planner_loads(page, errors):
 
     assert row_names(page) == ["London", "New York City", "Dubai"]
     expect(page.locator("#pl-grid [role=gridcell]")).to_have_count(3 * 24)
-    expect(page.locator("#pl-src")).to_contain_text("IANA time zone database, version 20")
+    expect(page.locator("#pl-src")).to_be_hidden()  # the source line shows only on fallback
     expect(page.locator("#pl-best li").first).to_be_visible()
     assert errors == []
 
@@ -277,6 +277,7 @@ def test_falls_back_to_browser_rules(page, errors):
     page.route("**/api/zones/**", lambda route: route.abort())
     open_planner(page, "london,karachi")
 
+    expect(page.locator("#pl-src")).to_be_visible()
     expect(page.locator("#pl-src")).to_contain_text("browser's time zone rules")
     expect(page.locator("#pl-grid [role=gridcell]")).to_have_count(48)
     assert [e for e in errors if "Failed to load resource" not in e] == []

@@ -415,3 +415,24 @@ Changed from the design, on purpose:
   each time), and keyboard and screen-reader users reach both actions through the dialog
   from the city's name as before. On phones (600px and narrower) the 118px name column has
   no room for them, so they are hidden there and the dialog is the way in.
+- **Home page links grouped** (Asfand, 6 December 2026). The home page still links every
+  wave-1 page (the brief), but as groups, not a wall of pills and an 80-line list: cities by
+  continent (GeoNames' continents, so Istanbul is under Asia), zone converters by the zone
+  they start from ("PST to: IST · EST · CST…"), and city pairs by the city they start from
+  ("London to: New York City · Dubai…"). Each link shows only the destination; hidden words
+  give it its full name ("London to New York City time"). The links run as a line of text,
+  so WCAG 2.5.8's inline exception covers their height; on phones the lines are spaced
+  wider for tapping.
+- **Home page link groups collapsed** (Asfand, 6 December 2026): the three groups are closed
+  `<details>` bars (title, count, chevron), one under the other, and open on a click. The
+  links stay in the HTML, so the brief's "home page links to every wave-1 page" still holds
+  and search engines read them (Google indexes text in closed sections; it may weigh it a
+  little less than open text). Find in page (Ctrl+F) opens a closed group in Chrome.
+- **No "Clock changes ahead" section or foot notes under the planner** (Asfand, 6 December
+  2026), on every page. City pages still list each city's clock changes for the next 12
+  months and pair pages say how the gap changes, so the facts are still on the site. The
+  foot notes went too: the note on where the list is kept, the weekend note, the link to the
+  full meeting planner on embedded planners, and the "IANA time zone database, version …"
+  line (the version stays on /how-it-works/). One line is kept, hidden: if the zone API
+  cannot be reached, a warning says the times come from the browser's own rules (the
+  brief's accuracy safeguard: old devices carry outdated rules).

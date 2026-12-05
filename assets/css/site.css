@@ -78,20 +78,34 @@ body { min-height: 100vh; background: var(--page); color: var(--ink); -webkit-fo
 
 /* Home page: links to city, pair and zone pages in cards. Cities and zone converters sit side
    by side; the city pairs, a much longer list, get a full-width card with the links in columns. */
-.lcards { max-width: 1360px; margin: 0 auto; padding: 8px max(4vw, 16px) 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; align-items: start; }
-.lcard.wide { grid-column: 1 / -1; }
-.lcard.wide ul.plain { display: block; columns: 4 230px; column-gap: 24px; }
-.lcard.wide ul.plain li { break-inside: avoid; }
+.lcards { max-width: 1360px; margin: 0 auto; padding: 8px max(4vw, 16px) 0; display: grid; gap: 12px; }
 .page-end { max-width: 1360px; margin: 0 auto; padding: 24px max(4vw, 16px) 0; }
-.lcard { display: flex; flex-direction: column; gap: 10px; padding: 20px 22px; border: 1px solid var(--line); border-radius: 16px; background: var(--card); }
+/* Each group of links is a collapsed details element: a bar with its title and count. */
+.lcard { border: 1px solid var(--line); border-radius: 16px; background: var(--card); }
+.lcard summary { display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 8px 22px; cursor: pointer; list-style: none; border-radius: 16px; }
+.lcard summary::-webkit-details-marker { display: none; }
+.lcard summary:hover h2 { text-decoration: underline; }
+.lcard summary:focus-visible { outline: 3px solid var(--acc); outline-offset: -3px; }
 .lcard h2 { margin: 0; font: 700 18px/1.2 var(--display); }
-.lcard ul { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
-.lcard ul.plain { flex-direction: column; flex-wrap: nowrap; gap: 0; font-size: 14.5px; }
-.lcard .chipl { display: inline-flex; align-items: center; min-height: 44px; padding: 0 12px; border-radius: 99px; background: var(--page); border: 1px solid var(--line); color: var(--ink); text-decoration: none; font-size: 14px; font-variant-numeric: tabular-nums; }
-.lcard .chipl:hover { border-color: var(--mute); }
-.lcard ul.plain a { display: inline-flex; align-items: center; min-height: 44px; color: var(--navy); }
-.lcard ul.plain a:hover { color: light-dark(#c8341a, #ff9b84); }
-@media (max-width: 860px) { .lcards { grid-template-columns: minmax(0, 1fr); } }
+.lcard .cnt { color: var(--mute); font-size: 14px; }
+.lcard .chev { margin-left: auto; flex: none; color: var(--mute); transition: transform 0.15s; }
+.lcard[open] .chev { transform: rotate(180deg); }
+.lcard .grp { padding: 4px 22px 18px; }
+/* Groups of links: a label on the left, the links as a dotted line on the right. The links
+   are a block of text, so WCAG 2.5.8's inline exception applies to their height. */
+.grp { margin: 0; font-size: 14.5px; line-height: 1.5; display: grid; grid-template-columns: max-content minmax(0, 1fr); column-gap: 24px; }
+.grp > div { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; row-gap: 2px; padding: 9px 0; border-top: 1px solid var(--line); }
+.grp > div:first-child { border-top: 0; padding-top: 2px; }
+.grp dt { color: var(--mute); font-weight: 600; font-size: 13.5px; padding-top: 1px; }
+.grp dd { margin: 0; }
+.grp ul { display: flex; flex-wrap: wrap; margin: 0; padding: 0; list-style: none; }
+.grp li:not(:last-child)::after { content: "·" / ""; padding: 0 7px; color: var(--mute); }
+.grp a { color: var(--navy); text-decoration: none; padding: 2px 0; }
+.grp a:hover { color: light-dark(#c8341a, #ff9b84); text-decoration: underline; }
+.grp.cols { display: block; columns: 2 460px; column-gap: 40px; padding-top: 0; }
+.grp.cols > div { grid-template-columns: 9em minmax(0, 1fr); column-gap: 24px; break-inside: avoid; }
+.grp.cols > div:first-child { padding-top: 9px; border-top: 1px solid var(--line); }
+@media (max-width: 520px) { .grp { display: block; line-height: 2; } .grp > div, .grp.cols > div { grid-template-columns: minmax(0, 1fr); } }
 
 /* --- the meeting planner. Colours and states from reference/overlap-prototype.html, layout
    from the v1 home page design: day blue, twilight lilac, working-hours gold, coral selection.
@@ -298,19 +312,9 @@ body { min-height: 100vh; background: var(--page); color: var(--ink); -webkit-fo
   & .bt .cta { font-size: 13px; font-weight: 600; color: var(--navy); }
 
   /* --- clock changes */
-  & .dstwrap { display: grid; grid-template-columns: minmax(0, 320px) minmax(0, 1fr); gap: 20px 48px; padding-top: 20px; }
-  & .dstwrap > div:first-child { display: flex; flex-direction: column; gap: 8px; }
-  & .h2l { font-size: clamp(24px, 2.6vw, 30px); line-height: 1.1; }
-  & .dst { list-style: none; padding: 0; margin: 0; }
-  & .dst li { display: grid; grid-template-columns: 8em minmax(0, 1fr); gap: 18px; padding: 16px 0; border-top: 1px solid var(--line); }
   & .dt { font-family: var(--display); font-weight: 700; font-size: 22px; line-height: 1.05; white-space: nowrap; }
   & .dt small { display: block; font: 500 12.5px/1.4 ui-sans-serif, system-ui, sans-serif; color: var(--mute); margin-top: 4px; white-space: normal; }
-  & .dst p { margin: 2px 0 0; color: var(--mute); font-size: 14.5px; }
-  & #pl-nodst { padding-top: 14px; border-top: 1px solid var(--line); font-size: 14px; }
-  & #pl-nodst:empty { display: none; }
   & .soon { color: light-dark(#c8341a, #ff7a5c); }
-  & .foot { padding-top: 8px; }
-  & .foot p { margin: 0 0 6px; }
 
   /* --- city settings */
   /* margin: auto puts the modal back in the middle; Tailwind's reset removes it. */
@@ -330,7 +334,7 @@ body { min-height: 100vh; background: var(--page); color: var(--ink); -webkit-fo
   & #pl-wnote { margin: 8px 0 0; }
 
   @media (max-width: 860px) {
-    & .two, & .inputs, & .dstwrap { grid-template-columns: minmax(0, 1fr); }
+    & .two, & .inputs { grid-template-columns: minmax(0, 1fr); }
     & .gtop { grid-template-columns: minmax(0, 1fr); }
     & .gcorner { border-right: 0; border-bottom: 1px solid var(--line); flex-direction: row; gap: 8px; }
   }
@@ -348,9 +352,9 @@ body { min-height: 100vh; background: var(--page); color: var(--ink); -webkit-fo
     & .tl .dd { display: block; margin: 0; }
     & .sp-head, & .share, & .bestp, & .facts { padding-left: 16px; padding-right: 16px; }
   }
-  @media (max-width: 520px) { & .dst li { grid-template-columns: minmax(0, 1fr); gap: 4px; } }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .pl *, .pl *::before, .pl *::after { animation: none !important; transition: none !important; }
+  .lcard .chev { transition: none; }
 }
