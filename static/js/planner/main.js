@@ -121,12 +121,16 @@ function renderSource() {
 
 // ------------------------------------------------------------------- grid
 
+// Every cell shows its hour, so 12 am and 12 pm always appear; a new day is marked by a
+// date tag above its first hour instead.
 function cellText(x) {
   const p = x.p;
-  if (x.nd) return `<b>${WD[p.wd]}</b><span>${p.d}</span>`;
-  if (st.fmt === 24) return `<b>${pad(p.h)}</b><span>${p.mi ? ":" + pad(p.mi) : "&nbsp;"}</span>`;
+  if (st.fmt === 24) return `<b>${pad(p.h)}</b><span>${p.mi ? ":" + pad(p.mi) : ""}</span>`;
   return `<b>${p.h % 12 || 12}${p.mi ? ":" + pad(p.mi) : ""}</b><span>${p.h < 12 ? "am" : "pm"}</span>`;
 }
+
+/** A date tag goes above the first hour of a new day, and above a first cell at midnight. */
+const tagged = (x, i) => x.nd && (i > 0 || x.p.h === 0);
 
 const SHADE = { w: "working hours", n: "night", t: "early or evening", d: "daytime" };
 
@@ -142,6 +146,10 @@ function render() {
 
   grid.setAttribute("aria-label", `Hours of ${dateLabel({ ...st.date, wd: isoWeekday(st.date) })} in ${hn} time`);
   grid.setAttribute("aria-rowcount", String(n + 1));
+  // The day and home city, above the city names (the grid's own label says the same).
+  const hd = parts(ht, V.t0);
+  $("pl-gcorner").innerHTML = `<b>${WD[hd.wd]} ${hd.d} ${MON[hd.m]}</b><span>${esc(hn)} time</span>`;
+  $("pl-count").textContent = `${n} of ${MAX_CITIES}`;
   let h = `<div role="row" class="rw"><div role="columnheader" class="lab hd0" data-r="0" data-c="0" tabindex="${tab(0, 0)}"><b>Fit</b><span class="sub">in working hours</span></div>`;
   h += V.score.map((s, i) => {
     const label = `${timeAt(ht, V.t0 + i * H, st.fmt)} ${hn}: ${s} of ${n} in working hours`;
@@ -154,10 +162,11 @@ function render() {
     const p = parts(r.tz, now);
     const df = offset(r.tz, now) - offset(ht, now);
     const ri1 = ri + 1;
-    h += `<div role="row" class="rw"><div role="rowheader" class="lab"><button type="button" class="nm" data-k="${esc(r.key)}" data-r="${ri1}" data-c="0" tabindex="${tab(ri1, 0)}" aria-haspopup="dialog" title="${esc(place(c))}"><b>${esc(r.name)}</b><span class="sub num">${esc(timeAt(r.tz, now, st.fmt))} ${WD[p.wd]} · ${ri ? esc(diffLabel(df)) : "home"}</span><span class="sr-only">, settings</span></button></div>`;
+    h += `<div role="row" class="rw"><div role="rowheader" class="lab"><button type="button" class="nm" data-k="${esc(r.key)}" data-r="${ri1}" data-c="0" tabindex="${tab(ri1, 0)}" aria-haspopup="dialog" title="${esc(place(c))}"><span class="nl"><b>${esc(r.name)}</b><span class="pill${ri ? "" : " hm"}">${ri ? esc(diffLabel(df)) : "Home"}</span></span><span class="sub num">${esc(timeAt(r.tz, now, st.fmt))} ${WD[p.wd]} now</span><span class="sr-only">, settings</span></button></div>`;
     h += r.cells.map((x, i) => {
       const label = `${dateLabel(x.p)}, ${clock(x.p.h, x.p.mi, st.fmt)}, ${x.we ? "weekend, " : ""}${SHADE[x.cls]}`;
-      return `<div role="gridcell" class="c ${x.cls}${x.we ? " we" : ""}${x.nd && i ? " nd" : ""}" data-i="${i}" data-r="${ri1}" data-c="${i + 1}" tabindex="${tab(ri1, i + 1)}" aria-selected="false"><span class="v" aria-hidden="true">${cellText(x)}</span><span class="sr-only">${esc(label)}</span></div>`;
+      const tag = tagged(x, i) ? `<span class="dtag${i === 23 ? " end" : ""}" aria-hidden="true">${WD[x.p.wd]} ${x.p.d} ${MON[x.p.m]}</span>` : "";
+      return `<div role="gridcell" class="c ${x.cls}${x.we ? " we" : ""}${tag ? " nd" : ""}" data-i="${i}" data-r="${ri1}" data-c="${i + 1}" tabindex="${tab(ri1, i + 1)}" aria-selected="false">${tag}<span class="v" aria-hidden="true">${cellText(x)}</span><span class="sr-only">${esc(label)}</span></div>`;
     }).join("");
     h += "</div>";
   });
@@ -230,10 +239,10 @@ function renderDays() {
     const d = addDays(st.strip, i);
     const sum = { d, ...daySummary(computeDay(rows(), d, homeTz())) };
     st.week.push(sum);
-    const fit = sum.max ? `${sum.max}/${n} · ${sum.hours}h` : "no overlap";
+    const fit = sum.max ? `${sum.max}/${n} · ${sum.hours}h` : "—";
     const fitLong = sum.max ? `${sum.max} of ${n} cities in working hours for ${sum.hours} ${sum.hours > 1 ? "hours" : "hour"}` : "no working-hours overlap";
     // The visible text is part of the button's name (WCAG 2.5.3); the rest is for screen readers.
-    h += `<button type="button" data-o="${i}" aria-pressed="${sameDay(d, st.date)}"${sameDay(d, t) ? ' class="td"' : ""}><b>${WD[isoWeekday(d)]} ${d.d}</b><span class="sr-only"> ${MON[d.m]}${sameDay(d, t) ? ", today" : ""}:</span><small>${fit}<span class="sr-only">, ${fitLong}</span></small></button>`;
+    h += `<button type="button" data-o="${i}" aria-pressed="${sameDay(d, st.date)}"${sameDay(d, t) ? ' class="td"' : ""}><b>${WD[isoWeekday(d)]} ${d.d}${sameDay(d, t) ? '<i class="tdot" aria-hidden="true"></i>' : ""}</b><span class="sr-only"> ${MON[d.m]}${sameDay(d, t) ? ", today" : ""}:</span><small>${fit}<span class="sr-only">, ${fitLong}</span></small></button>`;
   }
   $("pl-days").innerHTML = h;
   $("pl-dpick").value = `${st.date.y}-${pad(st.date.m)}-${pad(st.date.d)}`;
@@ -268,7 +277,8 @@ function shareData() {
 
 function renderShare() {
   const { links } = shareData();
-  for (const a of $("pl-share").querySelectorAll("a[data-share]")) a.href = links[a.dataset.share];
+  // The Selected slot panel, and the calendar and send links at the top of the grid.
+  for (const a of root.querySelectorAll("#pl-share a[data-share], #pl-topshare a[data-share]")) a.href = links[a.dataset.share];
 }
 
 function renderPanels() {
@@ -281,7 +291,9 @@ function renderPanels() {
   const tE = V.t0 + (b + 1) * H;
   const hp = parts(ht, tS);
 
-  $("pl-stitle").textContent = `${dateLabel(hp)}, ${timeAt(ht, tS, st.fmt)} – ${timeAt(ht, tE, st.fmt)} ${hn} time`;
+  const slotTitle = `${dateLabel(hp)}, ${timeAt(ht, tS, st.fmt)} – ${timeAt(ht, tE, st.fmt)} ${hn} time`;
+  $("pl-stitle").textContent = slotTitle;
+  $("pl-ttitle").textContent = slotTitle;
   $("pl-slen").textContent = `${b - a + 1} h`;
   let ok = 0;
   $("pl-stab").innerHTML = V.rows.map((r) => {
@@ -291,23 +303,28 @@ function renderPanels() {
     const other = !sameDay(ps, hp) ? `<span class="dd">${WD[ps.wd]} ${ps.d}</span>` : "";
     return `<tr><th scope="row">${esc(r.name)}</th><td class="num">${esc(timeAt(r.tz, tS, st.fmt))} – ${esc(timeAt(r.tz, tE, st.fmt))}${other}</td><td><span class="chip ${cls === "we" ? "d we" : cls}">${label}</span></td></tr>`;
   }).join("");
-  $("pl-sfit").textContent = ok === n ? "Everyone is in working hours" : `${ok} of ${n} in working hours`;
+  const all = ok === n;
+  $("pl-sfit").textContent = all ? "Everyone is in working hours" : `${ok} of ${n} cities in working hours`;
+  $("pl-tfit").textContent = all ? "Everyone working" : `${ok} of ${n} working`;
+  $("pl-sfit").classList.toggle("all", all);
+  $("pl-tfit").classList.toggle("all", all);
 
   renderShare();
 
   const { max, windows } = bestWindows(V.score);
   if (!windows.length) {
-    $("pl-bnote").textContent = "No city is in working hours on this day. It is probably a weekend everywhere; try another date.";
+    $("pl-bnote").textContent = "No city is in working hours on this day. Try another date.";
     $("pl-best").innerHTML = "";
   } else {
     $("pl-bnote").textContent = max === n
-      ? `Windows when all ${n} cities are in working hours, in ${hn} time:`
-      : `No hour fits everyone on this day. These cover ${max} of ${n}, in ${hn} time:`;
+      ? `When all ${n} cities are in working hours, in ${hn} time:`
+      : `No hour fits everyone. These cover ${max} of ${n}, in ${hn} time:`;
     $("pl-best").innerHTML = windows.slice(0, 3).map(([i, j]) => {
       const s0 = V.t0 + i * H;
       const e0 = V.t0 + (j + 1) * H;
       const miss = V.rows.filter((r) => !r.cells[i].work).map((r) => `${r.name} ${timeAt(r.tz, s0, st.fmt)}${r.cells[i].we ? " (weekend)" : ""}`);
-      return `<li><button type="button" class="bt" data-a="${i}" data-b="${j}"><b class="num">${esc(timeAt(ht, s0, st.fmt))} – ${esc(timeAt(ht, e0, st.fmt))}</b><span class="sub">${j - i + 1} ${j > i ? "hours" : "hour"}${miss.length ? " · outside: " + esc(miss.join(", ")) : ""}</span></button></li>`;
+      const on = a === i && b === j;
+      return `<li><button type="button" class="bt${on ? " on" : ""}" data-a="${i}" data-b="${j}" aria-pressed="${on}"><span class="bar" aria-hidden="true"></span><span class="bx"><b class="num">${esc(timeAt(ht, s0, st.fmt))} – ${esc(timeAt(ht, e0, st.fmt))}</b><span class="sub">${j - i + 1} ${j > i ? "hours" : "hour"}${miss.length ? " · outside: " + esc(miss.join(", ")) : ""}</span></span><span class="cta" aria-hidden="true">${on ? "Selected" : "Select"}</span></button></li>`;
     }).join("");
   }
   const current = st.week.find((w) => sameDay(w.d, st.date)) || daySummary(V);
@@ -505,30 +522,59 @@ $("pl-lm").addEventListener("click", () => {
 $("pl-lp").addEventListener("click", () => {
   if (st.e < 23) select(st.s, st.e + 1);
 });
-async function copy(text, done) {
-  const msg = $("pl-shmsg");
+// Copy buttons sit in the Selected slot panel and above the grid. They are icon buttons: on
+// success the button shows "Copied" for a moment and its set's status line (.tsmsg, read out
+// by screen readers) says what was copied. If the browser blocks copying, the status line
+// becomes visible with the text to copy by hand.
+const flashTimers = new WeakMap();
+function flash(button, label) {
+  const span = button.querySelector(".ibl");
+  span.textContent = label;
+  button.classList.add("flash");
+  clearTimeout(flashTimers.get(button));
+  flashTimers.set(button, setTimeout(() => {
+    button.classList.remove("flash");
+    span.textContent = "";
+  }, 1600));
+}
+async function copy(text, done, msg, button, label) {
   try {
     await navigator.clipboard.writeText(text);
     msg.textContent = done;
+    flash(button, label);
   } catch {
+    msg.classList.add("show");
     msg.textContent = "Your browser blocked copying. Select the text below and copy it yourself.";
     msg.insertAdjacentHTML("beforeend", `<textarea class="ttl" readonly rows="4" aria-label="Text to copy">${esc(text)}</textarea>`);
   }
 }
-$("pl-copy").addEventListener("click", () => copy(shareData().full, "Times copied."));
-$("pl-link").addEventListener("click", () => copy(shareData().slotUrl, "Link to this slot copied."));
+function copyAction(e) {
+  const b = e.target.closest('button[data-share="copy"], button[data-share="slot_link"]');
+  if (!b) return;
+  const msg = e.currentTarget.querySelector(".tsmsg");
+  for (const m of root.querySelectorAll(".tsmsg")) {
+    m.textContent = "";
+    m.classList.remove("show");
+  }
+  if (b.dataset.share === "copy") copy(shareData().full, "Times copied.", msg, b, "Copied");
+  else copy(shareData().slotUrl, "Link to this slot copied.", msg, b, "Link copied");
+}
+$("pl-share").addEventListener("click", copyAction);
+$("pl-topshare").addEventListener("click", copyAction);
 $("pl-title").addEventListener("input", (e) => {
   st.title = e.target.value;
   renderShare();
 });
-$("pl-share").addEventListener("click", (e) => {
+function trackShare(e) {
   const el = e.target.closest("[data-share]");
   if (!el) return;
   const method = el.dataset.share;
   track("share_clicked", { method });
   if (["google", "outlook", "outlook_work"].includes(method)) track("calendar_link_clicked", { method });
   if (method === "ics") track("ics_downloaded");
-});
+}
+$("pl-share").addEventListener("click", trackShare);
+$("pl-topshare").addEventListener("click", trackShare);
 $("pl-best").addEventListener("click", (e) => {
   const b = e.target.closest(".bt");
   if (b) select(+b.dataset.a, +b.dataset.b, { scroll: true });
@@ -687,6 +733,13 @@ async function convert() {
 }
 $("pl-askf").addEventListener("submit", (e) => {
   e.preventDefault();
+  convert();
+});
+// The examples under the inputs ("Try 9:30 London, …") convert themselves when chosen.
+$("pl-res").addEventListener("click", (e) => {
+  const ex = e.target.closest(".ex");
+  if (!ex) return;
+  $("pl-ask").value = ex.textContent;
   convert();
 });
 

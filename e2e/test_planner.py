@@ -28,6 +28,8 @@ def expect_rows(page, names):
 
 
 def test_planner_loads(page, errors):
+    # A Tuesday: on a weekend no one is in working hours and "Best times" is rightly empty.
+    page.clock.install(time="2026-12-08T10:00:00Z")
     open_planner(page, "london,new-york,dubai")
 
     assert row_names(page) == ["London", "New York City", "Dubai"]
@@ -102,12 +104,16 @@ def test_api_requests_carry_the_data_version(page):
     assert all(u.endswith(f"&v={quote(version, safe='')}") for u in urls), urls
 
 
-def test_date_box_opens_a_calendar_and_stays_visible_in_dark_mode(page):
+def test_pick_a_date_button_covers_the_date_box(page):
     page.emulate_media(color_scheme="dark")
     open_planner(page, "london")
     box = page.locator("#pl-dpick")
-    assert box.evaluate("(el) => getComputedStyle(el).colorScheme") == "light"
     assert box.get_attribute("type") == "date"
+    label = page.locator("label.dpick")
+    expect(label).to_be_visible()
+    expect(label).to_contain_text("Pick a date")
+    # The date box fills its label, so a click anywhere on "Pick a date" opens the calendar.
+    assert box.bounding_box() == label.bounding_box()
 
 
 def test_drag_to_select_a_slot(page):
@@ -264,7 +270,7 @@ def test_server_rules_win_over_the_browser(page):
     page.route("**/api/zones/**", patched)
     open_planner(page, "london,karachi")
 
-    expect(page.locator("#pl-grid .nm .sub").nth(1)).to_contain_text("+6h")
+    expect(page.locator("#pl-grid .nm .pill").nth(1)).to_have_text("+6h")
 
 
 def test_falls_back_to_browser_rules(page, errors):
@@ -311,6 +317,8 @@ def test_touch_targets_are_at_least_44px(page):
         """() => [...document.querySelectorAll(
             '#planner button, #planner input, #planner select, #planner a, #pl-grid [data-c]')]
           .filter((el) => el.offsetParent !== null)
+          // Examples inside a sentence are inline targets, exempt under WCAG 2.5.8.
+          .filter((el) => !el.matches('.ex'))
           .map((el) => ({id: el.id || el.className || el.tagName, r: el.getBoundingClientRect()}))
           .filter((x) => x.r.width < 44 || x.r.height < 44)
           .map((x) => `${x.id} ${Math.round(x.r.width)}x${Math.round(x.r.height)}`)"""
@@ -333,3 +341,41 @@ def test_current_time_line_sits_inside_its_hour(page):
     first = page.locator('#pl-grid .c[data-r="1"][data-i="0"]').bounding_box()
     assert first["x"] <= line["x"] <= first["x"] + first["width"]
     assert line["x"] - first["x"] == pytest.approx(first["width"] / 6, abs=2)
+
+
+def test_every_hour_is_labelled_and_new_days_are_tagged(page):
+    page.clock.install(time="2026-12-04T19:10:00Z")  # Saturday 5 December, 00:10 in Karachi
+    open_planner(page, "karachi,london,new-york")
+
+    expect(page.locator("#pl-gcorner")).to_have_text(re.compile(r"Sat 5 Decs*Karachi time"))
+    expect(page.locator("#pl-count")).to_have_text("3 of 12")
+    expect(page.locator("#pl-grid .nm .pill")).to_have_text(["Home", "−5h", "−10h"])
+    # Karachi's first hour is midnight, so it carries the day's tag.
+    expect(page.locator('#pl-grid .c[data-r="1"][data-i="0"] .dtag')).to_have_text("Sat 5 Dec")
+    # New York's day starts ten hours into Karachi's: that cell still shows its hour.
+    ny_midnight = page.locator('#pl-grid .c[data-r="3"][data-i="10"]')
+    expect(ny_midnight.locator(".dtag")).to_have_text("Sat 5 Dec")
+    expect(ny_midnight.locator(".v")).to_have_text(re.compile(r"^12\s*am$"))
+    expect(page.locator('#pl-grid .c[data-r="3"] .dtag')).to_have_count(1)
+
+
+def test_examples_convert_when_chosen(page):
+    open_planner(page, "london,tokyo")
+    page.locator("#pl-res .ex", has_text="noon Tokyo").click()
+    expect(page.locator("#pl-ask")).to_have_value("noon Tokyo")
+    expect(page.locator("#pl-res")).to_contain_text("12:00 pm Tokyo")
+
+
+def test_slot_summary_and_best_times_follow_the_selection(page):
+    page.clock.install(time="2026-12-08T06:00:00Z")  # a Tuesday
+    open_planner(page, "london,new-york")
+    expect(page.locator("#pl-ttitle")).to_have_text(page.locator("#pl-stitle").inner_text())
+    first = page.locator("#pl-best .bt").first
+    expect(first.locator(".cta")).to_have_text("Select")
+    first.click()  # 2 pm – 5 pm in London: 9 am – noon in New York
+    expect(first).to_have_attribute("aria-pressed", "true")
+    expect(first.locator(".cta")).to_have_text("Selected")
+    expect(page.locator("#pl-tfit")).to_have_text("Everyone working")
+    page.locator('#pl-grid .c[data-r="1"][data-i="2"]').click()  # 2 am in London
+    expect(first).to_have_attribute("aria-pressed", "false")
+    expect(page.locator("#pl-tfit")).to_have_text("0 of 2 working")

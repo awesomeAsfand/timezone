@@ -1,0 +1,17 @@
+{% comment %}
+City-pair pages: the live clocks and the time difference, in a card under Best times (passed
+to the planner as planner_extra). The answer sentence stays right under the H1 ("answer
+first" in the brief).
+{% endcomment %}
+<section class="card facts" aria-labelledby="pair-h">
+  <h2 id="pair-h">{{ f.a.name }} to {{ f.b.name }} time</h2>
+  <p class="clocks"><span class="nowl">Now:</span>{% for c in clocks %}<span>{{ c.name }} {% include "pages/_clock.html" %}</span>{% endfor %}</p>
+  <noscript><p class="note">The live clocks need JavaScript. {{ f.a.name }} is {{ f.a_name.utc }}; {{ f.b.name }} is {{ f.b_name.utc }}.</p></noscript>
+  <h3 id="gap-h">Time difference</h3>
+  <ul>
+    <li>Now: {{ f.a.name }} is on {{ f.a_name.full }}; {{ f.b.name }} is on {{ f.b_name.full }}. {{ f.b.name }} is {{ f.gap_text }} {{ f.a.name }}.</li>
+    {% for sentence in f.later_sentences %}<li>{{ sentence }}</li>{% endfor %}
+    {% if not f.later %}<li>Neither city changes its clocks in the next 12 months.</li>{% endif %}
+  </ul>
+  {% include "pages/_updated.html" %}
+</section>

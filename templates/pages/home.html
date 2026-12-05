@@ -6,31 +6,35 @@
 <main id="main">
   {% include "planner/_planner.html" with planner_title="World clock and meeting planner" %}
 
-  <div class="mx-auto max-w-6xl px-4 py-8">
+  {% if cities or city_pairs or zone_pairs %}
+  <div class="lcards">
     {% if cities %}
-    <section aria-labelledby="cities-h">
-      <h2 id="cities-h" class="text-2xl font-bold">Time in major cities</h2>
-      <ul class="mt-3 grid gap-x-6 gap-y-1 sm:grid-cols-2 lg:grid-cols-4">
-        {% for p in cities %}<li><a class="inline-block py-1 underline" href="{{ p.path }}">Time in {{ p.city.name }}</a></li>{% endfor %}
-      </ul>
-    </section>
-    {% endif %}
-    {% if city_pairs %}
-    <section aria-labelledby="pairs-h" class="mt-10">
-      <h2 id="pairs-h" class="text-2xl font-bold">Time differences between cities</h2>
-      <ul class="mt-3 grid gap-x-6 gap-y-1 sm:grid-cols-2 lg:grid-cols-3">
-        {% for p in city_pairs %}<li><a class="inline-block py-1 underline" href="{{ p.path }}">{{ p.city.name }} to {{ p.city_b.name }} time</a></li>{% endfor %}
+    <section class="lcard" aria-labelledby="cities-h">
+      <h2 id="cities-h">Time in major cities</h2>
+      <ul>
+        {% for p in cities %}<li><a class="chipl" href="{{ p.path }}">{{ p.city.name }}</a></li>{% endfor %}
       </ul>
     </section>
     {% endif %}
     {% if zone_pairs %}
-    <section aria-labelledby="zones-h" class="mt-10">
-      <h2 id="zones-h" class="text-2xl font-bold">Time zone converters</h2>
-      <ul class="mt-3 grid gap-x-6 gap-y-1 sm:grid-cols-3 lg:grid-cols-5">
-        {% for p in zone_pairs %}<li><a class="inline-block py-1 underline" href="{{ p.path }}">{{ p.zone_pair.from_slug|upper }} to {{ p.zone_pair.to_slug|upper }}</a></li>{% endfor %}
+    <section class="lcard" aria-labelledby="zones-h">
+      <h2 id="zones-h">Time zone converters</h2>
+      <ul>
+        {% for p in zone_pairs %}<li><a class="chipl" href="{{ p.path }}">{{ p.zone_pair.from_slug|upper }} to {{ p.zone_pair.to_slug|upper }}</a></li>{% endfor %}
       </ul>
     </section>
     {% endif %}
+    {% if city_pairs %}
+    <section class="lcard wide" aria-labelledby="pairs-h">
+      <h2 id="pairs-h">Time differences between cities</h2>
+      <ul class="plain">
+        {% for p in city_pairs %}<li><a href="{{ p.path }}">{{ p.city.name }} to {{ p.city_b.name }} time</a></li>{% endfor %}
+      </ul>
+    </section>
+    {% endif %}
+  </div>
+  {% endif %}
+  <div class="page-end">
     {% include "pages/_updated.html" %}
   </div>
 </main>

@@ -299,3 +299,96 @@ Every package and the reason it is here.
 - **City-pair pages put the planner near the top** (Asfand, 5 December 2026): heading,
   answer, clocks and the time difference first, then "Plan a meeting", then the conversion
   table, best meeting time, weekends, related links and the questions.
+
+## Hour grid redesign 1a (5 December 2026)
+
+Asfand chose direction 1a ("Polish: same grid, more room") from
+`reference/Hour Grid Redesign (standalone).html`, before Phase 6. Same structure and
+behaviour; only the look and some labels changed.
+
+- **Hour tiles with gutters** instead of cells divided by hairlines. The hour is larger,
+  with am/pm (or the minutes, in 24-hour mode) under it.
+- **Every cell shows its hour**, so 12 am and 12 pm always appear. A new day is marked by a
+  small date tag ("Sun 6 Dec") above its first hour and a dark rule on that tile, instead of
+  replacing the hour with the weekday.
+- **Quieter bands**: night, twilight and daytime are toned down so working hours (gold)
+  stand out. The text colours keep at least 4.5:1 contrast (the axe scan checks).
+- **City column**: the gap to home is a pill ("Home", "+1h", "−10h"), with the city's
+  current time under the name.
+- **An hour ruler in home time**, pinned to the top of the grid's box. The box is now at most
+  470px tall and scrolls; a page-level sticky header is not possible because the box already
+  scrolls sideways. The ruler is hidden from screen readers, which get each hour from the Fit
+  row's headers.
+- **The grid's band is wider** (1360px instead of 1240px) and columns are at least 46px, so
+  the full day fits on a wide screen without scrolling sideways.
+- Not carried over from the design: its "Selected: …" line under the grid, because the
+  Selected slot panel already says the same.
+- **Calendar and send links above the grid** (Asfand, 5 December 2026): the four "Add to a
+  calendar" links and the three "Send the times" links (Gmail, Email, WhatsApp) for the
+  selected slot also sit above the hour grid, so a slot can be saved or sent without
+  scrolling to the panel. The Selected slot panel keeps its own. Both sets send the same GA4
+  events (`share_clicked`, `calendar_link_clicked`, `ics_downloaded`).
+- **Copy buttons above the grid too** (Asfand, 5 December 2026): "Copy times" and "Copy
+  link to this slot" join the row above the grid. Each set of copy buttons has its own status
+  line, so "Times copied." appears beside the button that was used.
+
+## Light and dark switch (5 December 2026)
+
+Asfand asked for a light/dark toggle. A "Light | Dark" switch in the site header overrides
+the system setting; until the visitor picks one, the site follows the system as before.
+
+- `static/js/theme.js` sets `data-theme` on `<html>` and keeps the choice in local storage
+  (`theme.v1`, listed on the privacy page). It is a small file loaded in `<head>` without
+  `defer`, so a saved choice applies before the page is drawn (no flash of the other theme),
+  and it is a file rather than inline code, for the Phase 6 Content Security Policy.
+- Tailwind's `dark:` variant is redefined in `assets/css/site.css` to follow `data-theme`,
+  falling back to the system setting; `color-scheme` on `<html>` follows the choice too, so
+  the planner's `light-dark()` colours and the browser's own controls switch with it.
+- The switch starts hidden and is shown by the script, because without JavaScript it could
+  do nothing. Two states only (no "System" button): clearing site data returns to the
+  system setting.
+- The embeddable widget keeps its own `theme` setting and is not affected.
+
+## Home page and planner redesign, v1 (5 December 2026)
+
+Asfand asked for `reference/Overlap Home Page (standalone-v1).html` to be built. It replaces
+the planner's dark header band and restyles the whole site; every feature, id and behaviour
+of the planner stays.
+
+- **Site-wide**: a light grey page (`#f6f7fb`) with white cards; dark mode uses the same
+  layout with dark cards. The header is translucent and stays at the top on screens 768px
+  and wider (on a phone it would take too much room). It has a small logo mark, page links
+  with the current page highlighted, a city search with an icon (Enter searches; the button
+  is for screen readers), and the light/dark switch with sun and moon icons. The footer is
+  one row of links and the data credits.
+- **Planner layout, top to bottom**: heading; a card with the selected slot, a fit pill,
+  the am/pm–24h switch and the share buttons; a card with "Convert a time" and "Add a city"
+  (with "N of 12"), and the examples as buttons that convert themselves; the grid in a card
+  with the day, the week strip, the week arrows and "Pick a date" on top; the legend; the
+  Selected slot and Best times panels; clock changes in two columns.
+- **Share buttons are icons** (the design's default "Icons only" style) with each service's
+  name as the accessible name and tooltip. Brand icons are from Simple Icons (CC0); Outlook
+  is a blue "O" square, as in the design. After copying, a copy button shows "Copied" for a
+  moment; the status line is read out by screen readers and only becomes visible if the
+  browser blocks copying. The buttons are shared in `templates/planner/_share_buttons.html`.
+- **Best times** show "Select" or "Selected" and highlight the window that is selected.
+- **The pinned hour ruler from 1a is gone**: the design puts the day and week strip in that
+  place. The day and home city sit in the strip's corner.
+- **Home page links**: cities and zone converters as chips in two cards side by side; the
+  city pairs (about 70) in a full-width card with the links in columns, because in a third
+  of the width that list ran far below the others.
+
+Changed from the design, on purpose:
+- **Controls are at least 44px** (the brief), where the design used 28–40px: day buttons,
+  arrows, length buttons, icon buttons, the switches and the inputs.
+- **No web fonts**: the design loads Inter from Google Fonts. The site keeps the system font
+  stack, which avoids a request to Google on every page and keeps the Phase 6 Content Security
+  Policy simple. Self-hosting Inter (OFL licence) is possible later.
+- **The brand shows `SITE_NAME`** (still `example.com`), not "Overlap": the brand name has
+  not been decided.
+- **The help line under the legend keeps the keyboard hint.**
+- **City-pair pages: clocks and time difference in a card** (Asfand, 6 December 2026). The
+  H1 and the answer sentence stay at the top ("answer first" in the brief, kept on purpose).
+  The live clocks, the "Time difference" points and the updated date moved into a card
+  titled "<A> to <B> time" under the planner's Best times panel
+  (`templates/pages/_pair_facts.html`, passed to the planner as `planner_extra`).

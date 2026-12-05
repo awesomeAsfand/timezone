@@ -1,55 +1,81 @@
 {% comment %}
-planner_heading="h2" when the page has its own h1 (pair pages). The meeting planner, ported from reference/overlap-prototype.html. Every heading and
-explanation is here in the HTML; static/js/planner/main.js draws the grid and fills the panels.
+The meeting planner, laid out as in reference/Overlap Home Page (standalone-v1).html: a light
+heading, a card with the selected slot and its share buttons, a card with the time and city
+inputs, the hour grid in a card with the week strip on top, then the slot and best-time panels
+and the clock changes. Every heading and explanation is here in the HTML;
+static/js/planner/main.js draws the grid and fills the panels.
 Context: planner_seed, planner_defaults, planner_preload (pages.planner.planner_context), and
-optionally planner_title and planner_intro.
+optionally planner_title, planner_intro and planner_heading ("h2" when the page has its own h1).
 {% endcomment %}
 <div class="pl" id="planner"{% if planner_preload %} data-embedded="true"{% endif %}>
-  <section class="band top" aria-labelledby="pl-h1">
+  <section class="band hero" aria-labelledby="pl-h1">
     <div class="wrap">
-      <div class="hd">
-        <div>
-          {% if planner_heading == "h2" %}<h2 id="pl-h1" class="pl-h1">{{ planner_title }}</h2>{% else %}<h1 id="pl-h1">{{ planner_title|default:"Meeting planner" }}</h1>{% endif %}
-          <p>{{ planner_intro|default:"Compare the time in several cities at once and find the hours when everyone is at work. Drag across the hours to pick a slot, or type a time like “3pm Dubai tomorrow”." }}</p>
-          {% if planner_preload %}<p><a id="pl-open" class="plink" href="/meeting-planner/#{{ planner_preload|join:',' }}">Open in the full meeting planner</a> to add more cities.</p>{% endif %}
+      {% if planner_heading == "h2" %}<h2 id="pl-h1" class="pl-h1">{{ planner_title }}</h2>{% else %}<h1 id="pl-h1">{{ planner_title|default:"Meeting planner" }}</h1>{% endif %}
+      <p>{{ planner_intro|default:"Compare the time in several cities and find the hours when everyone is at work. Drag across the hours to pick a slot, or type a time like “3pm Dubai tomorrow”." }}</p>
+      {% if planner_preload %}<p><a id="pl-open" class="plink" href="/meeting-planner/#{{ planner_preload|join:',' }}">Open in the full meeting planner</a> to add more cities.</p>{% endif %}
+    </div>
+  </section>
+
+  <section class="band gb" aria-labelledby="pl-gh">
+    <div class="wrap stack">
+      <noscript><p class="note">The interactive planner needs JavaScript. Every city’s current time and the working-hours overlap are also written out on the city and city-pair pages.</p></noscript>
+
+      {# The selected slot and the same share buttons as the Selected slot panel. #}
+      <div class="card sharebar" id="pl-topshare">
+        <div class="sb-top">
+          <span class="sb-key"><i aria-hidden="true"></i>Selected slot</span>
+          <b class="sb-title num" id="pl-ttitle"></b>
+          <span class="fitpill" id="pl-tfit"></span>
+          <div class="seg" role="group" aria-label="Clock format">
+            <button type="button" id="pl-f12" aria-pressed="true">am/pm</button><button type="button" id="pl-f24" aria-pressed="false">24h</button>
+          </div>
         </div>
-        <div class="seg" role="group" aria-label="Clock format">
-          <button type="button" id="pl-f12" aria-pressed="true">am/pm</button><button type="button" id="pl-f24" aria-pressed="false">24h</button>
+        <div class="sb-groups">
+          {% include "planner/_share_buttons.html" with p="pl-ts" cal_label="Add the selected slot to a calendar" %}
         </div>
       </div>
-      <div class="row">
+
+      <div class="card inputs">
         <form class="ask" id="pl-askf" role="search" aria-label="Convert a time">
-          <label for="pl-ask" class="sr-only">Convert a time, for example 3pm Dubai tomorrow</label>
-          <input id="pl-ask" name="q" placeholder="3pm Dubai tomorrow" autocomplete="off" enterkeyhint="go">
+          <label class="field" for="pl-ask">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+            <span class="sr-only">Convert a time, for example 3pm Dubai tomorrow</span>
+            <input id="pl-ask" name="q" placeholder="Convert a time: 3pm Dubai tomorrow" autocomplete="off" enterkeyhint="go">
+          </label>
           <button type="submit" class="btn go">Convert</button>
         </form>
         <div class="add">
-          <label for="pl-addq" class="sr-only">Add a city or a time zone</label>
-          <input id="pl-addq" placeholder="Add a city or a zone (PST, GMT)" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="pl-sug" enterkeyhint="search">
+          <label class="field dashed" for="pl-addq">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14"/></svg>
+            <span class="sr-only">Add a city or a time zone</span>
+            <input id="pl-addq" placeholder="Add a city or a zone (PST, GMT)" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="pl-sug" enterkeyhint="search">
+            <span class="cnt num" id="pl-count"></span>
+          </label>
           <div class="sug" id="pl-sugbox" hidden>
             <div id="pl-sug" role="listbox" aria-label="Matching cities"></div>
             <p id="pl-sugmsg" role="status" hidden></p>
           </div>
         </div>
+        <p class="res" id="pl-res" aria-live="polite">Try <button type="button" class="ex">9:30 London</button>, <button type="button" class="ex">14:00 New York Monday</button> or <button type="button" class="ex">noon Tokyo</button>.</p>
       </div>
-      <p class="res" id="pl-res" aria-live="polite">Try 9:30 London, 14:00 New York Monday, or noon Tokyo.</p>
-      <div class="row">
-        <div class="days" id="pl-days" role="group" aria-label="Days of the week"></div>
-        <div class="dnav">
-          <button type="button" class="btn" id="pl-prev" aria-label="Previous week">‹</button>
-          <button type="button" class="btn" id="pl-next" aria-label="Next week">›</button>
-          <label for="pl-dpick" class="sr-only">Pick a date</label>
-          <input type="date" id="pl-dpick" class="dp" min="1971-01-01" max="2099-12-31">
-        </div>
-      </div>
-    </div>
-  </section>
 
-  <section class="band gb" aria-labelledby="pl-gh">
-    <div class="wrap">
-      <h2 id="pl-gh" class="sr-only">Hours in each city</h2>
-      <noscript><p class="note">The interactive planner needs JavaScript. Every city’s current time and the working-hours overlap are also written out on the city and city-pair pages.</p></noscript>
-      <div class="sc" id="pl-sc"><div class="g" id="pl-grid" role="grid" aria-label="Hours" aria-multiselectable="true" aria-colcount="25"></div></div>
+      <div class="card gridcard">
+        <div class="gtop">
+          <div class="gcorner" id="pl-gcorner"></div>
+          <div class="gdays">
+            <button type="button" class="btn sq" id="pl-prev" aria-label="Previous week">‹</button>
+            <div class="days" id="pl-days" role="group" aria-label="Days of the week"></div>
+            <button type="button" class="btn sq" id="pl-next" aria-label="Next week">›</button>
+            <label class="btn dpick" for="pl-dpick">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" focusable="false"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>
+              Pick a date
+              <input type="date" id="pl-dpick" class="dp" min="1971-01-01" max="2099-12-31">
+            </label>
+          </div>
+        </div>
+        <h2 id="pl-gh" class="sr-only">Hours in each city</h2>
+        <div class="sc" id="pl-sc"><div class="g" id="pl-grid" role="grid" aria-label="Hours" aria-multiselectable="true" aria-colcount="25"></div></div>
+      </div>
       <ul class="lg">
         <li><i class="n"></i>Night</li><li><i class="t"></i>Early or evening</li><li><i class="d"></i>Daytime</li><li><i class="w"></i>Working hours</li><li><i class="d we"></i>Weekend</li><li><i class="lsel"></i>Selected</li>
         <li>Select a city’s name to set its hours and weekend, or to make it home. With the keyboard, use the arrow keys in the grid; Shift with left or right lengthens the slot.</li>
@@ -59,53 +85,50 @@ optionally planner_title and planner_intro.
 
   <section class="band pb">
     <div class="wrap two">
-      <div class="panel" aria-labelledby="pl-sh">
-        <h2 id="pl-sh">Selected slot</h2>
-        <p class="big num" id="pl-stitle"></p>
-        <div class="len">
-          <span class="sub" id="pl-sfit" aria-live="polite"></span><span class="grow"></span>
-          <span class="sub">Length</span>
-          <button type="button" class="btn" id="pl-lm" aria-label="Shorter">−</button><b class="num" id="pl-slen"></b><button type="button" class="btn" id="pl-lp" aria-label="Longer">+</button>
+      <div class="card slotp" aria-labelledby="pl-sh">
+        <div class="sp-head">
+          <div class="sp-hrow">
+            <h2 id="pl-sh">Selected slot</h2>
+            <div class="len">
+              <span class="sub">Length</span>
+              <button type="button" class="btn sq" id="pl-lm" aria-label="Shorter">−</button><b class="num" id="pl-slen"></b><button type="button" class="btn sq" id="pl-lp" aria-label="Longer">+</button>
+            </div>
+          </div>
+          <p class="big num" id="pl-stitle"></p>
+          <span class="fitpill lgp" id="pl-sfit" aria-live="polite"></span>
         </div>
         <table class="tl"><caption class="sr-only">Each city’s time in the selected slot</caption><tbody id="pl-stab"></tbody></table>
         <div class="share" id="pl-share">
-          <label for="pl-title" class="sub">Meeting title</label>
-          <input id="pl-title" class="ttl" maxlength="100" placeholder="Meeting" autocomplete="off">
-          <h3 class="sh" id="pl-sh-cal">Add to a calendar</h3>
-          <div class="acts" role="group" aria-labelledby="pl-sh-cal">
-            <a data-share="google" target="_blank" rel="noopener" href="https://calendar.google.com/">Google Calendar</a>
-            <a data-share="outlook" target="_blank" rel="noopener" href="https://outlook.live.com/calendar/">Outlook</a>
-            <a data-share="outlook_work" target="_blank" rel="noopener" href="https://outlook.office.com/calendar/">Outlook (work or school)</a>
-            <a data-share="ics" href="/ics/" download="meeting.ics">Apple Calendar and others (.ics)</a>
+          <div class="tsg">
+            <label for="pl-title" class="sh">Meeting title</label>
+            <input id="pl-title" class="ttl" maxlength="100" placeholder="Meeting" autocomplete="off">
           </div>
-          <h3 class="sh" id="pl-sh-send">Send the times</h3>
-          <div class="acts" role="group" aria-labelledby="pl-sh-send">
-            <a data-share="gmail" target="_blank" rel="noopener" href="https://mail.google.com/">Gmail</a>
-            <a data-share="email" href="mailto:">Email</a>
-            <a data-share="whatsapp" target="_blank" rel="noopener" href="https://wa.me/">WhatsApp</a>
-          </div>
-          <div class="acts">
-            <button type="button" class="btn pri" id="pl-copy" data-share="copy">Copy times</button>
-            <button type="button" class="btn" id="pl-link" data-share="slot_link">Copy link to this slot</button>
-          </div>
-          <p class="sub" id="pl-shmsg" role="status"></p>
+          {% include "planner/_share_buttons.html" with p="pl-sp" panel=True %}
         </div>
       </div>
-      <div class="panel" aria-labelledby="pl-bh">
-        <h2 id="pl-bh">Best times</h2>
-        <p class="note" id="pl-bnote">The planner lists the hours when the most cities are in working hours, 9:00 to 17:00 unless you change them, and leaves out each city’s weekend days.</p>
-        <ol id="pl-best"></ol>
-        <p class="note" id="pl-bday"></p>
+      <div class="col">
+        <div class="card bestp" aria-labelledby="pl-bh">
+          <h2 id="pl-bh">Best times</h2>
+          <p class="note" id="pl-bnote">The planner lists the hours when the most cities are in working hours.</p>
+          <ol id="pl-best"></ol>
+          <p class="note" id="pl-bday"></p>
+          <p class="note sm">Working hours are 9:00 to 17:00 unless you change them, and each city’s weekend days are left out.</p>
+        </div>
+        {% if planner_extra %}{% include planner_extra %}{% endif %}
       </div>
     </div>
   </section>
 
   <section class="band" aria-labelledby="pl-ch">
-    <div class="wrap">
-      <h2 id="pl-ch" class="h2l">Clock changes ahead</h2>
-      <p class="note mw">When a city moves to or from daylight saving time, the gap to your other cities changes and recurring meetings shift. These are the next changes for your list.</p>
-      <ul class="dst" id="pl-dst"></ul>
-      <p class="note" id="pl-nodst"></p>
+    <div class="wrap dstwrap">
+      <div>
+        <h2 id="pl-ch" class="h2l">Clock changes ahead</h2>
+        <p class="note">When a city moves to or from daylight saving time, the gap to your other cities changes and recurring meetings shift. These are the next changes for your list.</p>
+      </div>
+      <div>
+        <ul class="dst" id="pl-dst"></ul>
+        <p class="note" id="pl-nodst"></p>
+      </div>
     </div>
   </section>
 

@@ -76,3 +76,35 @@ def test_no_horizontal_overflow_on_a_phone(page, url):
 
     wide = page.evaluate("() => document.documentElement.scrollWidth")
     assert wide <= 375
+
+
+def test_theme_toggle_overrides_the_system_setting(page, errors):
+    page.emulate_media(color_scheme="light")
+    page.goto("/meeting-planner/#london,tokyo")
+    expect(page.locator("#planner")).to_have_attribute("data-ready", "true")
+    light = page.locator('#theme-toggle [data-theme-set="light"]')
+    dark = page.locator('#theme-toggle [data-theme-set="dark"]')
+    expect(light).to_have_attribute("aria-pressed", "true")  # follows the system at first
+
+    def colours():
+        return page.evaluate(
+            """() => [document.body, document.querySelector('#planner .card')]
+              .map((el) => getComputedStyle(el).backgroundColor)"""
+        )
+
+    before = colours()
+    dark.click()
+    expect(dark).to_have_attribute("aria-pressed", "true")
+    expect(page.locator("html")).to_have_attribute("data-theme", "dark")
+    after = colours()
+    assert after[0] != before[0] and after[1] != before[1]  # the site and the planner
+
+    page.reload()  # the choice is kept
+    expect(page.locator("html")).to_have_attribute("data-theme", "dark")
+    expect(dark).to_have_attribute("aria-pressed", "true")
+    assert colours() == after
+
+    light.click()  # and light wins over a dark system setting
+    page.emulate_media(color_scheme="dark")
+    assert colours() == before
+    assert errors == []

@@ -222,17 +222,24 @@ def test_a_new_release_does_not_serve_the_old_cache(client, settings):
     assert "2 January 2027" in html_of(client, "/about/")
 
 
-def test_pair_page_puts_the_planner_after_the_time_difference(client):
+def test_pair_page_puts_the_time_difference_in_a_card_under_best_times(client):
     html = html_of(client, "/london-to-new-york/")
     order = [
-        'id="gap-h"',
+        "</h1>",
+        "London is 5 hours ahead of New York City now;",  # the answer stays under the H1
         'id="pl-h1"',
+        'id="pl-bh"',  # Best times
+        'id="pair-h"',
+        "data-clock",
+        'id="gap-h"',
         'id="tbl-h"',
         'id="ov-h"',
         'id="we-h"',
         'id="links-h"',
         'id="qa-h"',
     ]
-    positions = [html.index(marker) for marker in order]
-    assert positions == sorted(positions)
+    # Each marker must come after the one before (the answer is also in <head>, earlier).
+    at = 0
+    for marker in order:
+        at = html.index(marker, at)
     assert html.index('id="qa-h"') < html.index("</main>")
