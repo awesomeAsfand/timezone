@@ -162,7 +162,7 @@ function render() {
     const p = parts(r.tz, now);
     const df = offset(r.tz, now) - offset(ht, now);
     const ri1 = ri + 1;
-    h += `<div role="row" class="rw"><div role="rowheader" class="lab"><button type="button" class="nm" data-k="${esc(r.key)}" data-r="${ri1}" data-c="0" tabindex="${tab(ri1, 0)}" aria-haspopup="dialog" title="${esc(place(c))}"><span class="nl"><b>${esc(r.name)}</b><span class="pill${ri ? "" : " hm"}">${ri ? esc(diffLabel(df)) : "Home"}</span></span><span class="sub num">${esc(timeAt(r.tz, now, st.fmt))} ${WD[p.wd]} now</span><span class="sr-only">, settings</span></button></div>`;
+    h += `<div role="row" class="rw"><div role="rowheader" class="lab"><button type="button" class="nm" data-k="${esc(r.key)}" data-r="${ri1}" data-c="0" tabindex="${tab(ri1, 0)}" aria-haspopup="dialog" title="${esc(place(c))}"><span class="nl"><b>${esc(r.name)}</b><span class="pill${ri ? "" : " hm"}">${ri ? esc(diffLabel(df)) : "Home"}</span></span><span class="sub num">${esc(timeAt(r.tz, now, st.fmt))} ${WD[p.wd]} now</span><span class="sr-only">, settings</span></button>${rowActions(r, ri)}</div>`;
     h += r.cells.map((x, i) => {
       const label = `${dateLabel(x.p)}, ${clock(x.p.h, x.p.mi, st.fmt)}, ${x.we ? "weekend, " : ""}${SHADE[x.cls]}`;
       const tag = tagged(x, i) ? `<span class="dtag${i === 23 ? " end" : ""}" aria-hidden="true">${WD[x.p.wd]} ${x.p.d} ${MON[x.p.m]}</span>` : "";
@@ -183,6 +183,30 @@ function render() {
   if (hadFocus) focusAt(st.focus.r, st.focus.c);
   renderDays();
   renderPanels();
+}
+
+// Make home and Remove beside each city's name, for the mouse and touch. They repeat the
+// city dialog's buttons, which stay the way in for the keyboard and screen readers: here they
+// are out of the tab order and hidden from the accessibility tree, so moving along a row does
+// not read them out as part of the row's header each time.
+const ICON_HOME = `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 11 12 4l9 7"/><path d="M5 10v10h5v-6h4v6h5V10"/></svg>`;
+const ICON_REMOVE = `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18"/></svg>`;
+
+function rowActions(r, ri) {
+  const home = ri ? `<button type="button" class="ra-b" data-act="home" data-k="${esc(r.key)}" tabindex="-1" title="Make ${esc(r.name)} home">${ICON_HOME}</button>` : "";
+  const remove = st.list.length > 1 ? `<button type="button" class="ra-b" data-act="remove" data-k="${esc(r.key)}" tabindex="-1" title="Remove ${esc(r.name)}">${ICON_REMOVE}</button>` : "";
+  return home || remove ? `<span class="ra" aria-hidden="true">${home}${remove}</span>` : "";
+}
+
+function makeHome(k) {
+  st.list = [k, ...st.list.filter((x) => x !== k)];
+  changed();
+}
+
+function removeCity(k) {
+  if (st.list.length < 2) return;
+  st.list = st.list.filter((x) => x !== k);
+  changed();
 }
 
 function placeSel() {
@@ -418,6 +442,12 @@ addEventListener("pointerup", () => {
   select(Math.min(st.s, st.e), Math.max(st.s, st.e));
 });
 grid.addEventListener("click", (e) => {
+  const act = e.target.closest(".ra-b");
+  if (act) {
+    if (act.dataset.act === "home") makeHome(act.dataset.k);
+    else removeCity(act.dataset.k);
+    return;
+  }
   const nm = e.target.closest(".nm");
   if (nm) {
     openDlg(nm.dataset.k);
@@ -804,9 +834,8 @@ $("pl-wkd").addEventListener("click", (e) => {
   b.setAttribute("aria-pressed", String(cfgOf(dk).we.includes(d)));
 });
 $("pl-dh").addEventListener("click", () => {
-  st.list = [dk, ...st.list.filter((k) => k !== dk)];
   dlg.close();
-  changed();
+  makeHome(dk);
 });
 $("pl-du").addEventListener("click", () => {
   const i = st.list.indexOf(dk);
@@ -818,9 +847,8 @@ $("pl-du").addEventListener("click", () => {
 });
 $("pl-dr").addEventListener("click", () => {
   if (st.list.length < 2) return;
-  st.list = st.list.filter((k) => k !== dk);
   dlg.close();
-  changed();
+  removeCity(dk);
 });
 $("pl-done").addEventListener("click", () => dlg.close());
 dlg.addEventListener("click", (e) => {

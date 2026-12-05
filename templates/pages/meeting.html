@@ -17,7 +17,7 @@
 
 {% block wide %}
 {% if not error %}
-{% include "planner/_planner.html" with planner_title="This slot in the meeting planner" planner_heading="h2" planner_intro="The shared slot is selected. Add your city, or pick another hour." %}
+{% include "planner/_planner.html" with planner_bare=True %}
 {% endif %}
 {% endblock %}
 

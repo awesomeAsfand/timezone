@@ -108,3 +108,15 @@ def test_theme_toggle_overrides_the_system_setting(page, errors):
     page.emulate_media(color_scheme="dark")
     assert colours() == before
     assert errors == []
+
+
+def test_zone_pair_page_shows_the_planner_with_its_zones(page, errors):
+    page.goto("/pst-to-ist/")
+    expect(page.locator("#planner")).to_have_attribute("data-ready", "true")
+    expect(page.locator("#pl-grid .nm b")).to_have_text(["PST", "IST"])
+    expect(page.locator("#pl-grid [role=gridcell]")).to_have_count(2 * 24)
+    expect(page.locator("#pl-grid .nm .pill").nth(1)).to_have_text("+13:30h")
+    expect(page.locator("#pl-open")).to_have_attribute("href", "/meeting-planner/#tz-pst,tz-ist")
+    results = Axe().run(page)
+    assert results.violations_count == 0, results.generate_report()
+    assert errors == []

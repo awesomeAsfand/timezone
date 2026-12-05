@@ -640,6 +640,7 @@ class Meaning:
     zone: str
     used_in: str
     in_use: str = ""  # sentence: whether its zone keeps it now
+    row: str = ""  # its row in the meeting planner: "tz-pst", "tz-ast-atlantic"
 
     @property
     def utc(self) -> str:
@@ -724,6 +725,7 @@ def _other_label(o) -> str:
 def _meanings(slug: str, now: datetime):
     from places.search import _zone_city
     from zones.models import ZoneAbbreviation
+    from zones.rows import row_slug
 
     rows = list(ZoneAbbreviation.objects.filter(slug=slug).order_by("utc_offset_minutes"))
     primary = [r for r in rows if r.is_primary]
@@ -736,7 +738,7 @@ def _meanings(slug: str, now: datetime):
             if r.utc_offset_minutes is not None
             else offset_minutes(r.zone, now)
         )
-        m = Meaning(r.abbr, r.label, r.name, r.kind, offset, r.zone, r.used_in)
+        m = Meaning(r.abbr, r.label, r.name, r.kind, offset, r.zone, r.used_in, row=row_slug(r))
         current = zone_name(r.zone, now)
         city = _zone_city(r.zone)
         where = city.name if city else r.zone

@@ -5,18 +5,21 @@ inputs, the hour grid in a card with the week strip on top, then the slot and be
 and the clock changes. Every heading and explanation is here in the HTML;
 static/js/planner/main.js draws the grid and fills the panels.
 Context: planner_seed, planner_defaults, planner_preload (pages.planner.planner_context), and
-optionally planner_title, planner_intro and planner_heading ("h2" when the page has its own h1).
+optionally planner_title and planner_intro for the heading block on the planner's own pages
+(home, meeting planner), or planner_bare=True on a page with its own h1 and answer (city and
+zone pairs, a shared slot), which leaves the heading block out: the grid speaks for itself.
 {% endcomment %}
 <div class="pl" id="planner"{% if planner_preload %} data-embedded="true"{% endif %}>
+  {% if not planner_bare %}
   <section class="band hero" aria-labelledby="pl-h1">
     <div class="wrap">
-      {% if planner_heading == "h2" %}<h2 id="pl-h1" class="pl-h1">{{ planner_title }}</h2>{% else %}<h1 id="pl-h1">{{ planner_title|default:"Meeting planner" }}</h1>{% endif %}
+      <h1 id="pl-h1">{{ planner_title|default:"Meeting planner" }}</h1>
       <p>{{ planner_intro|default:"Compare the time in several cities and find the hours when everyone is at work. Drag across the hours to pick a slot, or type a time like “3pm Dubai tomorrow”." }}</p>
-      {% if planner_preload %}<p><a id="pl-open" class="plink" href="/meeting-planner/#{{ planner_preload|join:',' }}">Open in the full meeting planner</a> to add more cities.</p>{% endif %}
     </div>
   </section>
+  {% endif %}
 
-  <section class="band gb" aria-labelledby="pl-gh">
+  <section class="band gb{% if planner_bare %} bare{% endif %}" aria-labelledby="pl-gh">
     <div class="wrap stack">
       <noscript><p class="note">The interactive planner needs JavaScript. Every city’s current time and the working-hours overlap are also written out on the city and city-pair pages.</p></noscript>
 
@@ -134,7 +137,7 @@ optionally planner_title, planner_intro and planner_heading ("h2" when the page 
 
   <section class="band foot">
     <div class="wrap sub">
-      <p>{% if planner_preload %}Cities you add here are not kept; open the full meeting planner to keep a list.{% else %}Your list is kept in this browser and in the page address, so a copied link opens the same cities.{% endif %} Weekend days follow each country’s usual weekend; change any city’s days and hours from its name.</p>
+      <p>{% if planner_preload %}Cities you add here are not kept; open the <a id="pl-open" class="plink" href="/meeting-planner/#{{ planner_preload|join:',' }}">full meeting planner</a> to keep a list.{% else %}Your list is kept in this browser and in the page address, so a copied link opens the same cities.{% endif %} Weekend days follow each country’s usual weekend; change any city’s days and hours from its name.</p>
       <p id="pl-src"></p>
     </div>
   </section>

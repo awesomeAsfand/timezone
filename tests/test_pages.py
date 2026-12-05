@@ -227,7 +227,7 @@ def test_pair_page_puts_the_time_difference_in_a_card_under_best_times(client):
     order = [
         "</h1>",
         "London is 5 hours ahead of New York City now;",  # the answer stays under the H1
-        'id="pl-h1"',
+        'id="pl-topshare"',  # the planner, with no heading block of its own
         'id="pl-bh"',  # Best times
         'id="pair-h"',
         "data-clock",
@@ -243,3 +243,30 @@ def test_pair_page_puts_the_time_difference_in_a_card_under_best_times(client):
     for marker in order:
         at = html.index(marker, at)
     assert html.index('id="qa-h"') < html.index("</main>")
+
+
+def planner_rows(html):
+    found = re.search(r'<script id="planner-preload" type="application/json">(.*?)</script>', html)
+    return json.loads(found.group(1))
+
+
+def test_zone_pair_page_opens_the_planner_with_its_zones(client):
+    html = html_of(client, "/pst-to-ist/")
+    assert planner_rows(html) == ["tz-pst", "tz-ist"]
+    seed = re.search(r'<script id="planner-seed" type="application/json">(.*?)</script>', html)
+    assert {"tz-pst", "tz-ist"} <= {c["slug"] for c in json.loads(seed.group(1))}
+    # The heading and the answer come first, then the planner, then the tables.
+    after_h1 = html.split("</h1>", 1)[1]
+    assert after_h1.index("PST (Pacific Standard Time") < after_h1.index('id="pl-topshare"')
+    assert after_h1.index('id="pl-topshare"') < after_h1.index('id="mean-h"')
+    assert 'id="pl-h1"' not in html  # no "Plan a meeting" block: the grid is enough
+
+
+def test_zone_pair_with_a_shared_abbreviation_shows_every_meaning(client):
+    Page.objects.filter(key="ast-to-ist").update(published=True)
+    cache.clear()
+    assert planner_rows(html_of(client, "/ast-to-ist/")) == [
+        "tz-ast-atlantic",
+        "tz-ast-arabia",
+        "tz-ist",
+    ]

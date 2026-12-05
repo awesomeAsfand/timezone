@@ -226,6 +226,10 @@ def _zone_pair(page: Page, preview: bool):
         breadcrumbs=[(f"{f.a_abbr} to {f.b_abbr}", page.path)],
         qa=f.qa,
     )
+    # The planner opens with the pair's zones as rows: every meaning of the first abbreviation
+    # (two for a shared one like AST), then every meaning of the second.
+    convs = f.conversions
+    rows = list(dict.fromkeys([c.a.row for c in convs] + [c.b.row for c in convs]))
     context = {
         "seo": seo,
         "f": f,
@@ -233,6 +237,7 @@ def _zone_pair(page: Page, preview: bool):
         "reverse": reverse,
         "examples": list(dict.fromkeys(examples))[:6],
         "others": others,
+        **planner_context(rows),
     }
     return "pages/zone_pair.html", context, facts.expires_at(f.zones, t)
 

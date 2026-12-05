@@ -392,3 +392,26 @@ Changed from the design, on purpose:
   The live clocks, the "Time difference" points and the updated date moved into a card
   titled "<A> to <B> time" under the planner's Best times panel
   (`templates/pages/_pair_facts.html`, passed to the planner as `planner_extra`).
+- **Zone-pair pages show the planner** (Asfand, 6 December 2026), like city-pair pages: the
+  H1 and answer first, then the planner with the pair's zones as its rows (`tz-ist`,
+  `tz-pst`; both meanings for a shared abbreviation, so `/ast-to-ist/` opens with AST
+  Atlantic, AST Arabia and IST), then the meanings, tables, links and questions. Each zone
+  meaning now carries its planner row (`Meaning.row`, from `zones.rows.row_slug`).
+- **No "Plan a meeting" block above an embedded planner** (Asfand, 6 December 2026). On city
+  pairs, zone pairs and shared slot links (`/meeting/`) the planner now starts with its
+  selected-slot card: the heading, the "Drag across the hours…" intro and the "Open in the
+  full meeting planner" line were redundant next to the grid (`planner_bare=True`). The link
+  to the full planner, with the page's cities, moved into the note at the foot of the
+  planner ("open the full meeting planner to keep a list"), where it was already mentioned.
+  The home and meeting-planner pages keep the block, because it holds their H1.
+- **Make home and Remove beside each city's name in the grid** (Asfand, 6 December 2026), as
+  small icon buttons (house over cross, 26px) at the right of the name column, which keeps
+  its 210px. They are below the brief's 44px on purpose (Asfand found 44px buttons and a
+  270px column too big): WCAG 2.5.8 exempts a target whose function a full-size control on
+  the same page also offers, and the city dialog's buttons do; the touch-target test skips
+  `.ra-b` for that reason. No home button on the home row, and no Remove when only one city is
+  left. They repeat the city dialog's buttons, which stay: the row buttons are out of the
+  tab order and hidden from screen readers (so moving along a row does not read them out
+  each time), and keyboard and screen-reader users reach both actions through the dialog
+  from the city's name as before. On phones (600px and narrower) the 118px name column has
+  no room for them, so they are hidden there and the dialog is the way in.

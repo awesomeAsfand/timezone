@@ -318,7 +318,9 @@ def test_touch_targets_are_at_least_44px(page):
             '#planner button, #planner input, #planner select, #planner a, #pl-grid [data-c]')]
           .filter((el) => el.offsetParent !== null)
           // Examples inside a sentence are inline targets, exempt under WCAG 2.5.8.
-          .filter((el) => !el.matches('.ex'))
+          // The row buttons beside a city's name repeat the city dialog's full-size ones
+          // (WCAG 2.5.8's equivalent-control exception).
+          .filter((el) => !el.matches('.ex, .ra-b'))
           .map((el) => ({id: el.id || el.className || el.tagName, r: el.getBoundingClientRect()}))
           .filter((x) => x.r.width < 44 || x.r.height < 44)
           .map((x) => `${x.id} ${Math.round(x.r.width)}x${Math.round(x.r.height)}`)"""
@@ -379,3 +381,27 @@ def test_slot_summary_and_best_times_follow_the_selection(page):
     page.locator('#pl-grid .c[data-r="1"][data-i="2"]').click()  # 2 am in London
     expect(first).to_have_attribute("aria-pressed", "false")
     expect(page.locator("#pl-tfit")).to_have_text("0 of 2 working")
+
+
+def test_make_home_and_remove_beside_each_city_name(page):
+    open_planner(page, "london,tokyo,dubai")
+    home = page.locator('#pl-grid .ra-b[data-act="home"]')
+    remove = page.locator('#pl-grid .ra-b[data-act="remove"]')
+    expect(home).to_have_count(2)  # not on the home row
+    expect(remove).to_have_count(3)
+
+    page.locator('#pl-grid .ra-b[title="Make Dubai home"]').click()
+    assert row_names(page) == ["Dubai", "London", "Tokyo"]
+    assert "#dubai,london,tokyo" in page.url
+
+    page.locator('#pl-grid .ra-b[title="Remove London"]').click()
+    assert row_names(page) == ["Dubai", "Tokyo"]
+    page.locator('#pl-grid .ra-b[title="Remove Tokyo"]').click()
+    assert row_names(page) == ["Dubai"]
+    expect(page.locator("#pl-grid .ra")).to_have_count(0)  # the last city stays
+
+
+def test_row_buttons_give_way_to_the_dialog_on_a_phone(page):
+    page.set_viewport_size({"width": 375, "height": 800})
+    open_planner(page, "london,tokyo")
+    expect(page.locator("#pl-grid .ra").first).to_be_hidden()
