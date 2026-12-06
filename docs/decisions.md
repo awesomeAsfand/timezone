@@ -299,3 +299,185 @@ Every package and the reason it is here.
 - **City-pair pages put the planner near the top** (Asfand, 5 December 2026): heading,
   answer, clocks and the time difference first, then "Plan a meeting", then the conversion
   table, best meeting time, weekends, related links and the questions.
+
+## Hour grid redesign 1a (5 December 2026)
+
+Asfand chose direction 1a ("Polish: same grid, more room") from
+`reference/Hour Grid Redesign (standalone).html`, before Phase 6. Same structure and
+behaviour; only the look and some labels changed.
+
+- **Hour tiles with gutters** instead of cells divided by hairlines. The hour is larger,
+  with am/pm (or the minutes, in 24-hour mode) under it.
+- **Every cell shows its hour**, so 12 am and 12 pm always appear. A new day is marked by a
+  small date tag ("Sun 6 Dec") above its first hour and a dark rule on that tile, instead of
+  replacing the hour with the weekday.
+- **Quieter bands**: night, twilight and daytime are toned down so working hours (gold)
+  stand out. The text colours keep at least 4.5:1 contrast (the axe scan checks).
+- **City column**: the gap to home is a pill ("Home", "+1h", "−10h"), with the city's
+  current time under the name.
+- **An hour ruler in home time**, pinned to the top of the grid's box. The box is now at most
+  470px tall and scrolls; a page-level sticky header is not possible because the box already
+  scrolls sideways. The ruler is hidden from screen readers, which get each hour from the Fit
+  row's headers.
+- **The grid's band is wider** (1360px instead of 1240px) and columns are at least 46px, so
+  the full day fits on a wide screen without scrolling sideways.
+- Not carried over from the design: its "Selected: …" line under the grid, because the
+  Selected slot panel already says the same.
+- **Calendar and send links above the grid** (Asfand, 5 December 2026): the four "Add to a
+  calendar" links and the three "Send the times" links (Gmail, Email, WhatsApp) for the
+  selected slot also sit above the hour grid, so a slot can be saved or sent without
+  scrolling to the panel. The Selected slot panel keeps its own. Both sets send the same GA4
+  events (`share_clicked`, `calendar_link_clicked`, `ics_downloaded`).
+- **Copy buttons above the grid too** (Asfand, 5 December 2026): "Copy times" and "Copy
+  link to this slot" join the row above the grid. Each set of copy buttons has its own status
+  line, so "Times copied." appears beside the button that was used.
+
+## Light and dark switch (5 December 2026)
+
+Asfand asked for a light/dark toggle. A "Light | Dark" switch in the site header overrides
+the system setting; until the visitor picks one, the site follows the system as before.
+
+- `static/js/theme.js` sets `data-theme` on `<html>` and keeps the choice in local storage
+  (`theme.v1`, listed on the privacy page). It is a small file loaded in `<head>` without
+  `defer`, so a saved choice applies before the page is drawn (no flash of the other theme),
+  and it is a file rather than inline code, for the Phase 6 Content Security Policy.
+- Tailwind's `dark:` variant is redefined in `assets/css/site.css` to follow `data-theme`,
+  falling back to the system setting; `color-scheme` on `<html>` follows the choice too, so
+  the planner's `light-dark()` colours and the browser's own controls switch with it.
+- The switch starts hidden and is shown by the script, because without JavaScript it could
+  do nothing. Two states only (no "System" button): clearing site data returns to the
+  system setting.
+- The embeddable widget keeps its own `theme` setting and is not affected.
+
+## Home page and planner redesign, v1 (5 December 2026)
+
+Asfand asked for `reference/Overlap Home Page (standalone-v1).html` to be built. It replaces
+the planner's dark header band and restyles the whole site; every feature, id and behaviour
+of the planner stays.
+
+- **Site-wide**: a light grey page (`#f6f7fb`) with white cards; dark mode uses the same
+  layout with dark cards. The header is translucent and stays at the top on screens 768px
+  and wider (on a phone it would take too much room). It has a small logo mark, page links
+  with the current page highlighted, a city search with an icon (Enter searches; the button
+  is for screen readers), and the light/dark switch with sun and moon icons. The footer is
+  one row of links and the data credits.
+- **Planner layout, top to bottom**: heading; a card with the selected slot, a fit pill,
+  the am/pm–24h switch and the share buttons; a card with "Convert a time" and "Add a city"
+  (with "N of 12"), and the examples as buttons that convert themselves; the grid in a card
+  with the day, the week strip, the week arrows and "Pick a date" on top; the legend; the
+  Selected slot and Best times panels; clock changes in two columns.
+- **Share buttons are icons** (the design's default "Icons only" style) with each service's
+  name as the accessible name and tooltip. Brand icons are from Simple Icons (CC0); Outlook
+  is a blue "O" square, as in the design. After copying, a copy button shows "Copied" for a
+  moment; the status line is read out by screen readers and only becomes visible if the
+  browser blocks copying. The buttons are shared in `templates/planner/_share_buttons.html`.
+- **Best times** show "Select" or "Selected" and highlight the window that is selected.
+- **The pinned hour ruler from 1a is gone**: the design puts the day and week strip in that
+  place. The day and home city sit in the strip's corner.
+- **Home page links**: cities and zone converters as chips in two cards side by side; the
+  city pairs (about 70) in a full-width card with the links in columns, because in a third
+  of the width that list ran far below the others.
+
+Changed from the design, on purpose:
+- **Controls are at least 44px** (the brief), where the design used 28–40px: day buttons,
+  arrows, length buttons, icon buttons, the switches and the inputs.
+- **No web fonts**: the design loads Inter from Google Fonts. The site keeps the system font
+  stack, which avoids a request to Google on every page and keeps the Phase 6 Content Security
+  Policy simple. Self-hosting Inter (OFL licence) is possible later.
+- **The brand shows `SITE_NAME`** (still `example.com`), not "Overlap": the brand name has
+  not been decided.
+- **The help line under the legend keeps the keyboard hint.**
+- **City-pair pages: clocks and time difference in a card** (Asfand, 6 December 2026). The
+  H1 and the answer sentence stay at the top ("answer first" in the brief, kept on purpose).
+  The live clocks, the "Time difference" points and the updated date moved into a card
+  titled "<A> to <B> time" under the planner's Best times panel
+  (`templates/pages/_pair_facts.html`, passed to the planner as `planner_extra`).
+- **Zone-pair pages show the planner** (Asfand, 6 December 2026), like city-pair pages: the
+  H1 and answer first, then the planner with the pair's zones as its rows (`tz-ist`,
+  `tz-pst`; both meanings for a shared abbreviation, so `/ast-to-ist/` opens with AST
+  Atlantic, AST Arabia and IST), then the meanings, tables, links and questions. Each zone
+  meaning now carries its planner row (`Meaning.row`, from `zones.rows.row_slug`).
+- **No "Plan a meeting" block above an embedded planner** (Asfand, 6 December 2026). On city
+  pairs, zone pairs and shared slot links (`/meeting/`) the planner now starts with its
+  selected-slot card: the heading, the "Drag across the hours…" intro and the "Open in the
+  full meeting planner" line were redundant next to the grid (`planner_bare=True`). The link
+  to the full planner, with the page's cities, moved into the note at the foot of the
+  planner ("open the full meeting planner to keep a list"), where it was already mentioned.
+  The home and meeting-planner pages keep the block, because it holds their H1.
+- **Make home and Remove beside each city's name in the grid** (Asfand, 6 December 2026), as
+  small icon buttons (house over cross, 26px) at the right of the name column, which keeps
+  its 210px. They are below the brief's 44px on purpose (Asfand found 44px buttons and a
+  270px column too big): WCAG 2.5.8 exempts a target whose function a full-size control on
+  the same page also offers, and the city dialog's buttons do; the touch-target test skips
+  `.ra-b` for that reason. No home button on the home row, and no Remove when only one city is
+  left. They repeat the city dialog's buttons, which stay: the row buttons are out of the
+  tab order and hidden from screen readers (so moving along a row does not read them out
+  each time), and keyboard and screen-reader users reach both actions through the dialog
+  from the city's name as before. On phones (600px and narrower) the 118px name column has
+  no room for them, so they are hidden there and the dialog is the way in.
+- **Home page links grouped** (Asfand, 6 December 2026). The home page still links every
+  wave-1 page (the brief), but as groups, not a wall of pills and an 80-line list: cities by
+  continent (GeoNames' continents, so Istanbul is under Asia), zone converters by the zone
+  they start from ("PST to: IST · EST · CST…"), and city pairs by the city they start from
+  ("London to: New York City · Dubai…"). Each link shows only the destination; hidden words
+  give it its full name ("London to New York City time"). The links run as a line of text,
+  so WCAG 2.5.8's inline exception covers their height; on phones the lines are spaced
+  wider for tapping.
+- **Home page link groups collapsed** (Asfand, 6 December 2026): the three groups are closed
+  `<details>` bars (title, count, chevron), one under the other, and open on a click. The
+  links stay in the HTML, so the brief's "home page links to every wave-1 page" still holds
+  and search engines read them (Google indexes text in closed sections; it may weigh it a
+  little less than open text). Find in page (Ctrl+F) opens a closed group in Chrome.
+- **No "Clock changes ahead" section or foot notes under the planner** (Asfand, 6 December
+  2026), on every page. City pages still list each city's clock changes for the next 12
+  months and pair pages say how the gap changes, so the facts are still on the site. The
+  foot notes went too: the note on where the list is kept, the weekend note, the link to the
+  full meeting planner on embedded planners, and the "IANA time zone database, version …"
+  line (the version stays on /how-it-works/). One line is kept, hidden: if the zone API
+  cannot be reached, a warning says the times come from the browser's own rules (the
+  brief's accuracy safeguard: old devices carry outdated rules).
+- **No staging server** (Asfand, 6 December 2026). The brief's staging copy
+  (`staging.example.com`, a `staging` branch, production only from a merged staging pull
+  request) is dropped for Phase 6: a simple site does not need it. Production deploys from
+  `main` after the tests pass in GitHub Actions. What stands in for staging: the local Docker
+  setup and the e2e tests before merging, a database backup before every migration, the
+  `/healthz/` check that fails a bad deploy, and the one-command rollback to the previous
+  image. One copy of the stack also means a 2 GB Droplet is enough, and the Cloudflare Origin
+  Certificate needs only the bare domain and `www`.
+- **More contrast in light mode** (Asfand, 6 December 2026), from his list of colour
+  changes: secondary text #585d75 → #3d4159, body text #3d4159 → #262a40, faint labels
+  #9da1b8 → #6b7088, card borders #e3e5ef → #c9ccdb, light dividers #eceef5 → #d6d9e4,
+  other dividers and fills #eef0f6 → #dde0ea, page background → #e6e8f0, subtle fills
+  #f6f7fb → #eceef4, header rgba(236,238,244,.94). Dark mode is unchanged.
+- **Light mode darkened again** (Asfand, 6 December 2026), second pass: secondary text
+  #2a2e45, body text #181b2e, faint labels #4a4f66, card borders #a9adc2, light dividers
+  #bcc0d1, other dividers and fills #c3c7d6, page #dadde8, subtle fills #e2e4ec, header
+  rgba(226,228,236,.95). ("Muted labels" #4f546b → #363a52 is not used anywhere.)
+- **Week strip days**: date on top, detail (cities in working hours · hours) underneath,
+  44px tall, so both lines always show; side padding 4px (was 6px) for more text room in
+  the narrow 74px days.
+- **Inputs inside the grid card; share buttons in the slot row** (Asfand, 6 December 2026).
+  The separate card with the converter, the add-city box and the "Try 9:30 London…"
+  examples is gone. The add-city box (left) and the converter (right, a little wider) are
+  the first row of the grid card, above the week strip, at 32px tall. That is below the
+  brief's 44px on purpose; it meets WCAG 2.5.8's 24px (AA), and the touch-target test checks
+  24px for that row. The examples are gone, but the line under the boxes still shows a
+  conversion's answer or error; it is empty, and takes no space, until then. On phones the
+  two boxes stack and their text stays 16px, because iPhones zoom into smaller text boxes.
+  The grid card no longer clips its content (that would cut off the city suggestions); the
+  grid's scroll area rounds the bottom corners instead. In the card above the grid, the
+  slot, the calendar, send and copy groups and the am/pm switch share one wrapping row.
+  The share groups and the switch sit together at the right of that row and wrap as one
+  block, so on a narrower screen they move under the slot together.
+- **No data log or owner's name on the public pages** (Asfand, 6 December 2026). How it
+  works no longer shows the data log: its "By" column named people. `docs/data-log.md` is
+  still kept, for the project only. The About and Contact pages show no name unless
+  `SITE_OWNER` is set; it is empty by default. This drops two things the brief asked for
+  (a public dated log, and an About page naming the person behind the site, for E-E-A-T).
+- **One planner page: the home page** (Asfand, 6 December 2026). The home page and
+  `/meeting-planner/` showed the same planner, so Google would treat them as duplicates.
+  `/meeting-planner/` now redirects permanently (301) to `/`; a city list after `#` carries
+  over. Every link points to `/`; the header's "Meeting planner" link is gone (the logo leads home); a shared
+  slot (`/meeting/`) has `/` as its canonical address; the page is gone from the registry,
+  so it leaves the sitemap and llms.txt. Its "How to use the planner" section moved to the
+  home page. A world-clock home page (the planner kept on its own page) was tried and dropped.

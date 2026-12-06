@@ -4,7 +4,7 @@
 {% include "pages/_crumbs.html" %}
 {% if error %}
 <h1 class="text-3xl font-bold sm:text-4xl">This meeting link does not work</h1>
-<p class="mt-3 max-w-3xl text-lg">{{ error }} Ask the person who sent it for a new link, or <a class="underline" href="/meeting-planner/">open the meeting planner</a>.</p>
+<p class="mt-3 max-w-3xl text-lg">{{ error }} Ask the person who sent it for a new link, or <a class="underline" href="/">open the meeting planner</a>.</p>
 {% else %}
 <h1 class="text-3xl font-bold sm:text-4xl">Meeting time in every city</h1>
 <p class="mt-3 max-w-3xl text-lg">The meeting starts at {{ utc_start }} and lasts {{ length }}.</p>
@@ -17,7 +17,7 @@
 
 {% block wide %}
 {% if not error %}
-{% include "planner/_planner.html" with planner_title="This slot in the meeting planner" planner_heading="h2" planner_intro="The shared slot is selected. Add your city, or pick another hour." %}
+{% include "planner/_planner.html" with planner_bare=True %}
 {% endif %}
 {% endblock %}
 

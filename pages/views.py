@@ -1,8 +1,6 @@
 """Every page a visitor or crawler can open, apart from the APIs and the health check."""
 
-import re
 from datetime import UTC, datetime
-from pathlib import Path
 
 from django.conf import settings
 from django.db.models import Count, Q
@@ -226,6 +224,10 @@ def _zone_pair(page: Page, preview: bool):
         breadcrumbs=[(f"{f.a_abbr} to {f.b_abbr}", page.path)],
         qa=f.qa,
     )
+    # The planner opens with the pair's zones as rows: every meaning of the first abbreviation
+    # (two for a shared one like AST), then every meaning of the second.
+    convs = f.conversions
+    rows = list(dict.fromkeys([c.a.row for c in convs] + [c.b.row for c in convs]))
     context = {
         "seo": seo,
         "f": f,
@@ -233,6 +235,7 @@ def _zone_pair(page: Page, preview: bool):
         "reverse": reverse,
         "examples": list(dict.fromkeys(examples))[:6],
         "others": others,
+        **planner_context(rows),
     }
     return "pages/zone_pair.html", context, facts.expires_at(f.zones, t)
 
@@ -253,6 +256,49 @@ def _static_seo(page: Page, preview: bool, title: str, description: str, **kwarg
     )
 
 
+# Home page link groups, west to east. Continents are GeoNames' (so Istanbul is in Asia).
+CONTINENTS = [
+    (("NA", "SA"), "Americas"),
+    (("EU",), "Europe"),
+    (("AF",), "Africa"),
+    (("AS",), "Asia"),
+    (("OC",), "Oceania"),
+]
+
+
+def _group(pages, key):
+    """Pages grouped by key, groups in the order of their first page."""
+    groups = {}
+    for p in pages:
+        groups.setdefault(key(p), []).append(p)
+    return list(groups.items())
+
+
+def home_groups(wave1):
+    """The home page's links to every wave-1 page, grouped so they can be scanned: cities by
+    continent, city pairs by their first city, zone pairs by their first abbreviation."""
+    cities = [p for p in wave1 if p.kind == Page.CITY]
+    by_continent = []
+    for codes, label in CONTINENTS:
+        found = [p for p in cities if p.city.country.continent in codes]
+        if found:
+            by_continent.append((label, found))
+    placed = {p.pk for _, found in by_continent for p in found}
+    rest = [p for p in cities if p.pk not in placed]
+    if rest:
+        by_continent.append(("Other", rest))
+    return {
+        "city_count": len(cities),
+        "zone_count": sum(p.kind == Page.ZONE_PAIR for p in wave1),
+        "pair_count": sum(p.kind == Page.CITY_PAIR for p in wave1),
+        "city_groups": by_continent,
+        "pair_groups": _group([p for p in wave1 if p.kind == Page.CITY_PAIR], lambda p: p.city),
+        "zone_groups": _group(
+            [p for p in wave1 if p.kind == Page.ZONE_PAIR], lambda p: p.zone_pair.from_slug
+        ),
+    }
+
+
 def home(request):
     page, preview = _static_find(request, "home")
 
@@ -261,7 +307,7 @@ def home(request):
             Page.objects.live()
             .filter(wave=1)
             .exclude(kind=Page.STATIC)
-            .select_related("city", "city_b", "zone_pair")
+            .select_related("city__country", "city_b", "zone_pair")
             .order_by("priority")
         )
         seo = _static_seo(
@@ -275,9 +321,7 @@ def home(request):
         )
         context = {
             "seo": seo,
-            "cities": [p for p in wave1 if p.kind == Page.CITY],
-            "city_pairs": [p for p in wave1 if p.kind == Page.CITY_PAIR],
-            "zone_pairs": [p for p in wave1 if p.kind == Page.ZONE_PAIR],
+            **home_groups(wave1),
             **planner_context(),
         }
         return "pages/home.html", context, None
@@ -285,55 +329,24 @@ def home(request):
     return _serve(request, page, preview, build)
 
 
-def meeting_planner(request):
-    page, preview = _static_find(request, "planner")
-
-    def build():
-        seo = _static_seo(
-            page,
-            preview,
-            "Meeting planner: find a time across time zones",
-            "Line up the hours of up to 12 cities, see who is at work, on a weekend or asleep, "
-            "and pick the best meeting time. Friday–Saturday weekends and clock changes "
-            "included.",
-            image="planner",
-        )
-        return "pages/meeting_planner.html", {"seo": seo, **planner_context()}, None
-
-    return _serve(request, page, preview, build)
-
-
 # ----------------------------------------------------------------- static pages
-
-
-def _data_log() -> list[list[str]]:
-    """Rows of the table in docs/data-log.md, newest first: [date, dataset, change, by]."""
-    path = Path(settings.BASE_DIR) / "docs" / "data-log.md"
-    if not path.exists():
-        return []
-    rows = []
-    for line in path.read_text(encoding="utf-8").splitlines():
-        cells = [c.strip() for c in line.strip().strip("|").split("|")]
-        if len(cells) == 4 and re.match(r"\d{4}-\d{2}-\d{2}$", cells[0]):
-            rows.append(cells)
-    return rows
 
 
 STATIC_DESCRIPTIONS = {
     "about": (
         "About this site",
-        "Who runs this world clock and meeting planner, where its "
+        "What this world clock and meeting planner does, where its "
         "times come from, and how to report a wrong time.",
     ),
     "how-it-works": (
         "How it works: data sources and updates",
         "Where the times, clock "
         "changes, weekend days and city names come from, how often each is "
-        "updated, and a dated log of every data change.",
+        "updated.",
     ),
     "contact": (
         "Contact",
-        "How to reach the person behind this site and report a wrong time or weekend.",
+        "How to get in touch and report a wrong time or weekend.",
     ),
     "privacy": (
         "Privacy",
@@ -361,7 +374,6 @@ def static_page(request, key):
                 "tzdata": timemath.tzdata_version(),
                 "cities": City.objects.count(),
                 "rules": rules,
-                "log": _data_log(),
             }
         return f"pages/static/{key}.html", context, None
 

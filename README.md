@@ -4,7 +4,7 @@ World clock, time zone converter and meeting planner, built with Django, Postgre
 and Docker. The full brief is in [BRIEF.md](BRIEF.md); choices and their reasons are in
 [docs/decisions.md](docs/decisions.md).
 
-Status: **Phase 3 (planner) done. Phase 4 (pages and SEO) next.** Sections marked *(coming)* are filled in by later phases.
+Status: **Phases 1–5 done, plus the hour grid redesign (1a). Phase 6 (production) next.** Sections marked *(coming)* are filled in by later phases.
 
 ## What you need
 

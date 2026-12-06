@@ -34,7 +34,7 @@ def test_city_page_clock_shows_the_city_time(page, errors):
 
 
 def test_pair_page_planner_leaves_the_saved_list_alone(page, errors):
-    page.goto("/meeting-planner/#tokyo,dubai")
+    page.goto("/#tokyo,dubai")
     expect(page.locator("#planner")).to_have_attribute("data-ready", "true")
 
     page.goto("/london-to-new-york/")
@@ -44,7 +44,6 @@ def test_pair_page_planner_leaves_the_saved_list_alone(page, errors):
     assert page.evaluate("() => location.hash") == ""
     saved = json.loads(page.evaluate("() => localStorage.getItem('planner.v1')"))
     assert saved["list"] == ["tokyo", "dubai"]
-    expect(page.locator("#pl-open")).to_have_attribute("href", "/meeting-planner/#london,new-york")
     assert errors == []
 
 
@@ -76,3 +75,56 @@ def test_no_horizontal_overflow_on_a_phone(page, url):
 
     wide = page.evaluate("() => document.documentElement.scrollWidth")
     assert wide <= 375
+
+
+def test_theme_toggle_overrides_the_system_setting(page, errors):
+    page.emulate_media(color_scheme="light")
+    page.goto("/#london,tokyo")
+    expect(page.locator("#planner")).to_have_attribute("data-ready", "true")
+    light = page.locator('#theme-toggle [data-theme-set="light"]')
+    dark = page.locator('#theme-toggle [data-theme-set="dark"]')
+    expect(light).to_have_attribute("aria-pressed", "true")  # follows the system at first
+
+    def colours():
+        return page.evaluate(
+            """() => [document.body, document.querySelector('#planner .card')]
+              .map((el) => getComputedStyle(el).backgroundColor)"""
+        )
+
+    before = colours()
+    dark.click()
+    expect(dark).to_have_attribute("aria-pressed", "true")
+    expect(page.locator("html")).to_have_attribute("data-theme", "dark")
+    after = colours()
+    assert after[0] != before[0] and after[1] != before[1]  # the site and the planner
+
+    page.reload()  # the choice is kept
+    expect(page.locator("html")).to_have_attribute("data-theme", "dark")
+    expect(dark).to_have_attribute("aria-pressed", "true")
+    assert colours() == after
+
+    light.click()  # and light wins over a dark system setting
+    page.emulate_media(color_scheme="dark")
+    assert colours() == before
+    assert errors == []
+
+
+def test_zone_pair_page_shows_the_planner_with_its_zones(page, errors):
+    page.goto("/pst-to-ist/")
+    expect(page.locator("#planner")).to_have_attribute("data-ready", "true")
+    expect(page.locator("#pl-grid .nm b")).to_have_text(["PST", "IST"])
+    expect(page.locator("#pl-grid [role=gridcell]")).to_have_count(2 * 24)
+    expect(page.locator("#pl-grid .nm .pill").nth(1)).to_have_text("+13:30h")
+    results = Axe().run(page)
+    assert results.violations_count == 0, results.generate_report()
+    assert errors == []
+
+
+def test_home_link_groups_open_when_chosen(page, errors):
+    page.goto("/")
+    link = page.locator('a[href="/london-to-new-york/"]')
+    expect(link).to_be_hidden()
+    page.get_by_text("Time differences between cities").click()
+    expect(link).to_be_visible()
+    expect(link).to_have_accessible_name("London to New York City time")
+    assert errors == []

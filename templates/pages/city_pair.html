@@ -4,24 +4,14 @@
 {% include "pages/_crumbs.html" %}
 <h1 class="text-3xl font-bold sm:text-4xl">{{ f.a.name }} to {{ f.b.name }} time</h1>
 <p class="mt-3 max-w-3xl text-lg">{{ f.answer }}</p>
-<p class="mt-3">Now: {% for c in clocks %}<span class="mr-4 inline-block">{{ c.name }} {% include "pages/_clock.html" %}</span>{% endfor %}</p>
-<noscript><p class="text-sm">The live clocks need JavaScript. {{ f.a.name }} is {{ f.a_name.utc }}; {{ f.b.name }} is {{ f.b_name.utc }}.</p></noscript>
-{% include "pages/_updated.html" %}
-
-<section aria-labelledby="gap-h" class="mt-10">
-  <h2 id="gap-h" class="text-2xl font-bold">Time difference</h2>
-  <ul class="mt-3 list-disc space-y-1 pl-6">
-    <li>Now: {{ f.a.name }} is on {{ f.a_name.full }}; {{ f.b.name }} is on {{ f.b_name.full }}. {{ f.b.name }} is {{ f.gap_text }} {{ f.a.name }}.</li>
-    {% for sentence in f.later_sentences %}<li>{{ sentence }}</li>{% endfor %}
-    {% if not f.later %}<li>Neither city changes its clocks in the next 12 months.</li>{% endif %}
-  </ul>
-</section>
 {% endblock %}
 
 {% block wide %}
-{% comment %}The planner comes straight after the time difference; the table, meeting time,
-weekends, links and questions follow it.{% endcomment %}
-{% include "planner/_planner.html" with planner_title="Plan a meeting" planner_heading="h2" planner_intro="Drag across the hours to pick a slot, add more cities, or type a time like “3pm Dubai tomorrow”." %}
+{% comment %}The planner comes straight after the heading and the answer sentence. The live
+clocks and the time difference are in a card under its Best times panel
+(pages/_pair_facts.html); the table, meeting time, weekends, links and questions follow the
+planner.{% endcomment %}
+{% include "planner/_planner.html" with planner_bare=True planner_extra="pages/_pair_facts.html" %}
 <div class="mx-auto max-w-6xl px-4 py-8">
   <section aria-labelledby="tbl-h">
     <h2 id="tbl-h" class="text-2xl font-bold">{{ f.a.name }} to {{ f.b.name }} conversion table</h2>

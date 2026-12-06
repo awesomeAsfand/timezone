@@ -26,7 +26,7 @@ document.addEventListener("click", (e) => {
 
 
 def open_planner(page, cities=LIST):
-    page.goto(f"/meeting-planner/#{cities}")
+    page.goto(f"/#{cities}")
     expect(page.locator("#planner")).to_have_attribute("data-ready", "true")
 
 
@@ -112,6 +112,8 @@ def test_slot_link_reopens_the_same_cities_date_and_time(page, context, errors):
     context.grant_permissions(["clipboard-read", "clipboard-write"])
     open_planner(page)
     page.locator("#pl-days button").nth(2).click()  # two days ahead
+    # A slot in the day's last hour cannot grow, so pick 10:00 rather than keep the current hour.
+    page.locator('#pl-grid .c[data-r="1"][data-i="10"]').click()
     page.locator("#pl-lp").click()  # two hours long
     title = page.locator("#pl-stitle").inner_text()
     times = page.locator("#pl-stab").inner_text()
@@ -128,7 +130,7 @@ def test_slot_link_reopens_the_same_cities_date_and_time(page, context, errors):
     expect(page.locator("#pl-stitle")).to_have_text(title)
     assert page.locator("#pl-stab").inner_text() == times
     expect(page.locator("#meeting-times li")).to_have_count(3)
-    # The visitor's own list in /meeting-planner/ is not replaced by the shared one.
+    # The visitor's own list on the planner is not replaced by the shared one.
     assert page.evaluate("() => location.hash") == ""
     assert errors == []
 
@@ -279,3 +281,37 @@ def test_no_horizontal_overflow_on_a_phone(page, url):
     if page.locator("#planner").count():
         expect(page.locator("#planner")).to_have_attribute("data-ready", "true")
     assert page.evaluate("() => document.documentElement.scrollWidth") <= 375
+
+
+def test_share_links_above_the_grid_match_the_panel(page):
+    open_planner(page)
+    page.locator("#pl-title").fill("Team sync")
+    page.locator('#pl-grid .c[data-r="1"][data-i="14"]').click()
+
+    top = {
+        a.get_attribute("data-share"): a.get_attribute("href")
+        for a in page.locator("#pl-topshare a[data-share]").all()
+    }
+    assert list(top) == ["google", "outlook", "outlook_work", "ics", "gmail", "email", "whatsapp"]
+    panel = share_hrefs(page)
+    assert all(top[k] == panel[k] for k in top)
+    assert "T09:00Z" in query(top["ics"])["start"]  # 14:00 in Karachi
+
+
+def test_copy_buttons_above_the_grid(page, context, errors):
+    context.grant_permissions(["clipboard-read", "clipboard-write"])
+    open_planner(page)
+    top = page.locator("#pl-topshare")
+
+    top.locator('[data-share="copy"]').click()
+    expect(top.locator(".tsmsg")).to_have_text("Times copied.")
+    assert page.evaluate("navigator.clipboard.readText()").startswith("Meeting\n\nKarachi: ")
+
+    page.locator("#pl-copy").click()  # a message shows only beside the button used
+    expect(page.locator("#pl-shmsg")).to_have_text("Times copied.")
+    expect(top.locator(".tsmsg")).to_have_text("")
+
+    top.locator('[data-share="slot_link"]').click()
+    expect(top.locator(".tsmsg")).to_have_text("Link to this slot copied.")
+    assert "/meeting/?c=karachi,london,new-york&" in page.evaluate("navigator.clipboard.readText()")
+    assert errors == []

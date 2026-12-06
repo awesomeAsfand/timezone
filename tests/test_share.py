@@ -100,7 +100,7 @@ def test_slot_link_page_is_noindex_with_canonical_to_the_planner(client):
     assert response["X-Robots-Tag"] == "noindex"
     html = response.content.decode()
     assert '<meta name="robots" content="noindex, follow">' in html
-    assert '<link rel="canonical" href="https://example.com/meeting-planner/">' in html
+    assert '<link rel="canonical" href="https://example.com/">' in html
     assert "The meeting starts at 09:00 UTC on Monday 7 December 2026 and lasts 1 hour." in html
     for line in [
         "Karachi: Monday 7 December, 2:00 pm – 3:00 pm",

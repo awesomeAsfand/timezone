@@ -11,7 +11,7 @@
   <thead><tr class="border-b border-slate-300 dark:border-slate-700"><th scope="col" class="py-2 pr-4">Data</th><th scope="col" class="py-2 pr-4">Source</th><th scope="col" class="py-2">Updated</th></tr></thead>
   <tbody>
     <tr class="border-b border-slate-200 dark:border-slate-800"><th scope="row" class="py-2 pr-4 font-normal">Time zones, offsets and clock changes</th><td class="py-2 pr-4"><a class="underline" href="https://www.iana.org/time-zones">IANA time zone database</a> {{ tzdata }}</td><td class="py-2">After each new IANA release (checked weekly)</td></tr>
-    <tr class="border-b border-slate-200 dark:border-slate-800"><th scope="row" class="py-2 pr-4 font-normal">Cities ({{ cities|intcomma }}), regions and countries</th><td class="py-2 pr-4"><a class="underline" href="https://www.geonames.org/">GeoNames</a>, CC BY 4.0</td><td class="py-2">When reloaded; each reload is in the log below</td></tr>
+    <tr class="border-b border-slate-200 dark:border-slate-800"><th scope="row" class="py-2 pr-4 font-normal">Cities ({{ cities|intcomma }}), regions and countries</th><td class="py-2 pr-4"><a class="underline" href="https://www.geonames.org/">GeoNames</a>, CC BY 4.0</td><td class="py-2">When GeoNames is reloaded</td></tr>
     <tr class="border-b border-slate-200 dark:border-slate-800"><th scope="row" class="py-2 pr-4 font-normal">Weekend days</th><td class="py-2 pr-4">A source cited for each country checked; Saturday–Sunday otherwise</td><td class="py-2">Reviewed every quarter</td></tr>
     <tr><th scope="row" class="py-2 pr-4 font-normal">Sunrise and sunset</th><td class="py-2 pr-4">Calculated from each city's coordinates</td><td class="py-2">Every day</td></tr>
   </tbody>
@@ -26,21 +26,4 @@
 
 <h2 class="mt-8 text-2xl font-bold">Time zone abbreviations</h2>
 <p class="mt-2">Some abbreviations mean more than one zone: IST is India, Ireland or Israel Standard Time. Each converter page says which meaning it uses and lists the others. Where two meanings are equally common, such as AST, the page converts both.</p>
-
-<h2 class="mt-8 text-2xl font-bold">Data log</h2>
-{% if log %}
-<div class="mt-3 overflow-x-auto">
-<table class="w-full border-collapse text-left text-sm">
-  <caption class="sr-only">Every data check and update, newest first</caption>
-  <thead><tr class="border-b border-slate-300 dark:border-slate-700"><th scope="col" class="py-2 pr-4">Date</th><th scope="col" class="py-2 pr-4">Data</th><th scope="col" class="py-2 pr-4">What was checked or changed</th><th scope="col" class="py-2">By</th></tr></thead>
-  <tbody>
-    {% for date, dataset, change, by in log %}
-    <tr class="border-b border-slate-200 align-top dark:border-slate-800"><td class="whitespace-nowrap py-2 pr-4">{{ date }}</td><td class="py-2 pr-4">{{ dataset }}</td><td class="py-2 pr-4">{{ change }}</td><td class="py-2">{{ by }}</td></tr>
-    {% endfor %}
-  </tbody>
-</table>
-</div>
-{% else %}
-<p class="mt-2">No entries yet.</p>
-{% endif %}
 {% endblock %}

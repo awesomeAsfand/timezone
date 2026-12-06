@@ -16,7 +16,6 @@ pytestmark = pytest.mark.django_db
 
 PAGES = {
     "/": "World clock, time zone converter and meeting planner",
-    "/meeting-planner/": "Meeting planner: find a time across time zones",
     "/time/london/": "Time in London, United Kingdom",
     "/london-to-new-york/": "London to New York City time",
     "/pst-to-ist/": "PST to IST",
@@ -192,16 +191,22 @@ def test_pair_page_planner_starts_with_its_two_cities(client):
     )
     assert preload == ["london", "new-york"]
     assert 'data-embedded="true"' in html
-    assert 'href="/meeting-planner/#london,new-york"' in html
+    assert 'id="pl-open"' not in html  # no link to the full planner under it any more
     assert len(re.findall(r"<h1[\s>]", html)) == 1
 
 
-@pytest.mark.parametrize("url", ["/", "/meeting-planner/"])
-def test_planner_pages_render_without_javascript(client, url):
-    html = html_of(client, url)
+def test_old_planner_address_redirects_to_the_home_page(client):
+    response = client.get("/meeting-planner/")
+    assert response.status_code == 301 and response["Location"] == "/"
+    for url in ["/", "/llms.txt", *(f"/sitemaps/{n}-1.xml" for n in views.SITEMAP_TYPES)]:
+        assert "/meeting-planner/" not in html_of(client, url), url
+
+
+def test_planner_page_renders_without_javascript(client):
+    html = html_of(client, "/")
 
     # Headings and explanations are in the server's HTML; JavaScript fills in the figures.
-    for text in ["Selected slot", "Best times", "Clock changes ahead", 'role="grid"']:
+    for text in ["Selected slot", "Best times", 'role="grid"']:
         assert text in html
     assert 'type="module"' in html and "js/planner/main.js" in html
     assert "GeoNames" in html  # attribution required by the CC BY 4.0 licence
@@ -222,17 +227,90 @@ def test_a_new_release_does_not_serve_the_old_cache(client, settings):
     assert "2 January 2027" in html_of(client, "/about/")
 
 
-def test_pair_page_puts_the_planner_after_the_time_difference(client):
+def test_static_pages_carry_no_personal_details(client, settings):
+    settings.SITE_OWNER = ""
+    settings.CONTACT_EMAIL = ""
+    for url in ("/how-it-works/", "/about/", "/contact/", "/privacy/", "/terms/"):
+        html = html_of(client, url)
+        assert "Data log" not in html and "Asfand" not in html, url
+    assert "built and run by" not in html_of(client, "/about/")
+
+
+def test_pair_page_puts_the_time_difference_in_a_card_under_best_times(client):
     html = html_of(client, "/london-to-new-york/")
     order = [
+        "</h1>",
+        "London is 5 hours ahead of New York City now;",  # the answer stays under the H1
+        'id="pl-topshare"',  # the planner, with no heading block of its own
+        'id="pl-bh"',  # Best times
+        'id="pair-h"',
+        "data-clock",
         'id="gap-h"',
-        'id="pl-h1"',
         'id="tbl-h"',
         'id="ov-h"',
         'id="we-h"',
         'id="links-h"',
         'id="qa-h"',
     ]
-    positions = [html.index(marker) for marker in order]
-    assert positions == sorted(positions)
+    # Each marker must come after the one before (the answer is also in <head>, earlier).
+    at = 0
+    for marker in order:
+        at = html.index(marker, at)
     assert html.index('id="qa-h"') < html.index("</main>")
+
+
+def planner_rows(html):
+    found = re.search(r'<script id="planner-preload" type="application/json">(.*?)</script>', html)
+    return json.loads(found.group(1))
+
+
+def test_zone_pair_page_opens_the_planner_with_its_zones(client):
+    html = html_of(client, "/pst-to-ist/")
+    assert planner_rows(html) == ["tz-pst", "tz-ist"]
+    seed = re.search(r'<script id="planner-seed" type="application/json">(.*?)</script>', html)
+    assert {"tz-pst", "tz-ist"} <= {c["slug"] for c in json.loads(seed.group(1))}
+    # The heading and the answer come first, then the planner, then the tables.
+    after_h1 = html.split("</h1>", 1)[1]
+    assert after_h1.index("PST (Pacific Standard Time") < after_h1.index('id="pl-topshare"')
+    assert after_h1.index('id="pl-topshare"') < after_h1.index('id="mean-h"')
+    assert 'id="pl-h1"' not in html  # no "Plan a meeting" block: the grid is enough
+
+
+def test_zone_pair_with_a_shared_abbreviation_shows_every_meaning(client):
+    Page.objects.filter(key="ast-to-ist").update(published=True)
+    cache.clear()
+    assert planner_rows(html_of(client, "/ast-to-ist/")) == [
+        "tz-ast-atlantic",
+        "tz-ast-arabia",
+        "tz-ist",
+    ]
+
+
+def test_home_links_every_wave_1_page_in_groups(client):
+    html = html_of(client, "/")
+    wave1 = Page.objects.live().filter(wave=1).exclude(kind=Page.STATIC)
+    assert wave1.count() > 0
+    for page in wave1:
+        assert f'href="{page.path}"' in html, page.path
+    # Grouped: cities by continent, pairs by where they start, each link fully named.
+    assert "<dt>Europe</dt>" in html
+    assert "<dt>London to</dt>" in html
+    assert (
+        '<a href="/london-to-new-york/"><span class="sr-only">London to </span>New York City'
+        '<span class="sr-only"> time</span></a>'
+    ) in html
+
+
+def test_home_link_groups_start_collapsed(client):
+    html = html_of(client, "/")
+    assert html.count('<details class="lcard">') == 3  # closed, but the links are in the HTML
+    assert '<details class="lcard" open' not in html
+
+
+def test_zone_pair_with_utc_shows_both_rows(client):
+    Page.objects.filter(key="pst-to-utc").update(published=True)
+    cache.clear()
+    html = html_of(client, "/pst-to-utc/")
+    assert planner_rows(html) == ["tz-pst", "tz-utc"]
+    seed = re.search(r'<script id="planner-seed" type="application/json">(.*?)</script>', html)
+    assert {"tz-pst", "tz-utc"} <= {c["slug"] for c in json.loads(seed.group(1))}

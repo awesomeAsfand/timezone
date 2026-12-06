@@ -76,3 +76,9 @@ def test_lookup_and_slot_links_accept_zone_rows():
     ]
     slot = share.parse_slot_link({"c": "tz-pst,karachi", "d": "2026-12-07", "t": "09:00Z"})
     assert slot.lines()[0] == "PST: Monday 7 December, 1:00 am – 2:00 am"
+
+
+def test_utc_is_a_row(client):
+    row = zone_rows()["tz-utc"]
+    assert (row["name"], row["timezone"]) == ("UTC", "Etc/UTC")
+    assert row["country"] == "Coordinated Universal Time, never changes"
