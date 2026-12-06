@@ -48,7 +48,7 @@ def test_page_types_render_with_title_canonical_and_robots(client, url, title):
     html = html_of(client, url)
 
     assert head(html, r"<title>(.*?)</title>").startswith(title)
-    assert head(html, r'<link rel="canonical" href="([^"]+)"') == f"https://example.com{url}"
+    assert head(html, r'<link rel="canonical" href="([^"]+)"') == f"https://www.example.com{url}"
     assert head(html, r'<meta name="robots" content="([^"]+)"') == "index, follow"
     assert len(re.findall(r"<h1[\s>]", html)) == 1
     assert head(html, r'<meta name="description" content="([^"]+)"')
@@ -116,7 +116,7 @@ def test_unpublished_pages_are_404_and_linked_from_nowhere(client):
     )
     for page in hidden:
         assert f'href="{page.path}"' not in everywhere
-        assert f"https://example.com{page.path}" not in everywhere
+        assert f"https://www.example.com{page.path}" not in everywhere
 
 
 def test_staff_can_preview_an_unpublished_page_but_it_is_noindex(client, django_user_model):
@@ -132,12 +132,14 @@ def test_staff_can_preview_an_unpublished_page_but_it_is_noindex(client, django_
 def test_sitemaps_list_published_pages_only_split_by_type(client):
     index = html_of(client, "/sitemap.xml")
     files = re.findall(r"<loc>(.*?)</loc>", index)
-    assert files == [f"https://example.com/sitemaps/{name}-1.xml" for name in views.SITEMAP_TYPES]
+    assert files == [
+        f"https://www.example.com/sitemaps/{name}-1.xml" for name in views.SITEMAP_TYPES
+    ]
     assert len(re.findall(r"<lastmod>\d{4}-\d{2}-\d{2}</lastmod>", index)) == len(files)
 
     for name, kind in views.SITEMAP_TYPES.items():
         xml = html_of(client, f"/sitemaps/{name}-1.xml")
-        urls = re.findall(r"<loc>https://example.com(.*?)</loc>", xml)
+        urls = re.findall(r"<loc>https://www.example.com(.*?)</loc>", xml)
         live = set(Page.objects.live().filter(kind=kind).values_list("path", flat=True))
         assert set(urls) == live, name
         assert len(urls) == len(live)
@@ -151,7 +153,7 @@ def test_robots_txt_follows_the_setting(client, allow):
         text = client.get("/robots.txt").content.decode()
 
     assert "User-agent: *\nDisallow: /api/\nDisallow: /ics/\nAllow: /" in text
-    assert "Sitemap: https://example.com/sitemap.xml" in text
+    assert "Sitemap: https://www.example.com/sitemap.xml" in text
     assert ("User-agent: GPTBot" in text) is not allow
     assert ("User-agent: ClaudeBot" in text) is not allow
 
@@ -160,8 +162,8 @@ def test_llms_txt_lists_live_pages(client):
     text = html_of(client, "/llms.txt")
 
     assert text.startswith("# example.com\n")
-    assert "- [Time in London, United Kingdom](https://example.com/time/london/)" in text
-    assert "- [PST to IST](https://example.com/pst-to-ist/)" in text
+    assert "- [Time in London, United Kingdom](https://www.example.com/time/london/)" in text
+    assert "- [PST to IST](https://www.example.com/pst-to-ist/)" in text
     assert "&amp;" not in text and "&#x27;" not in text
 
 

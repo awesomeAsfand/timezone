@@ -228,8 +228,8 @@ Pages are cached in Redis until their facts next change (a clock change, local m
 24 hours). Publishing, `load_tables` and a tzdata update clear the cache automatically. To
 check an unpublished page, log in to the admin as staff and open its address.
 
-Settings for this part (in `.env`): `SITE_NAME`, `SITE_DOMAIN` (both `example.com` until a
-brand is chosen), `SITE_OWNER` (named on the About page), `CONTACT_EMAIL` (Contact page; empty
+Settings for this part (in `.env`): `SITE_NAME`, `SITE_DOMAIN` (the main address, with `www`:
+`www.example.com` until a brand is chosen; `SITE_NAME` is `example.com` until then), `SITE_OWNER` (named on the About page), `CONTACT_EMAIL` (Contact page; empty
 shows "coming soon"), `WAVE_SIZE`, `ROBOTS_ALLOW_AI_TRAINING`, `INDEXNOW_KEY`.
 
 ## Deploy *(coming in Phase 6)*

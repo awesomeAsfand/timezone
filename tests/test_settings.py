@@ -10,7 +10,7 @@ PRODUCTION_ENV = {
     "DJANGO_ALLOWED_HOSTS": "example.com,www.example.com",
     "DATABASE_URL": "postgres://u:p@db:5432/site",
     "REDIS_URL": "redis://redis:6379/0",
-    "SITE_DOMAIN": "example.com",
+    "SITE_DOMAIN": "www.example.com",
 }
 
 
@@ -29,7 +29,7 @@ def test_production_is_locked_down(monkeypatch):
 
     assert prod.DEBUG is False
     assert prod.ALLOWED_HOSTS == ["example.com", "www.example.com"]
-    assert prod.CSRF_TRUSTED_ORIGINS == ["https://example.com"]
+    assert prod.CSRF_TRUSTED_ORIGINS == ["https://www.example.com"]
     assert prod.SESSION_COOKIE_SECURE and prod.CSRF_COOKIE_SECURE
     assert prod.SECURE_HSTS_SECONDS >= 31536000
     assert prod.SECURE_SSL_REDIRECT is True

@@ -37,8 +37,8 @@ def test_ics_file_is_a_valid_calendar_with_every_city_time(client):
     assert "SUMMARY:Team sync\r\n" in unfolded
     assert "Karachi: Monday 7 December\\, 2:00 pm – 3:00 pm" in unfolded
     assert "London: Monday 7 December\\, 9:00 am – 10:00 am" in unfolded
-    assert re.search(r"^UID:[0-9a-f-]{36}@example\.com\r$", unfolded, re.M)
-    assert "URL:https://example.com/meeting/?c=karachi,london&d=2026-12-07&t=09:00Z&len=60" in (
+    assert re.search(r"^UID:[0-9a-f-]{36}@www\.example\.com\r$", unfolded, re.M)
+    assert "URL:https://www.example.com/meeting/?c=karachi,london&d=2026-12-07&t=09:00Z&len=60" in (
         unfolded
     )
 
@@ -100,7 +100,7 @@ def test_slot_link_page_is_noindex_with_canonical_to_the_planner(client):
     assert response["X-Robots-Tag"] == "noindex"
     html = response.content.decode()
     assert '<meta name="robots" content="noindex, follow">' in html
-    assert '<link rel="canonical" href="https://example.com/">' in html
+    assert '<link rel="canonical" href="https://www.example.com/">' in html
     assert "The meeting starts at 09:00 UTC on Monday 7 December 2026 and lasts 1 hour." in html
     for line in [
         "Karachi: Monday 7 December, 2:00 pm – 3:00 pm",
@@ -168,7 +168,7 @@ def test_embed_can_be_framed_by_any_site_and_is_noindex(client):
     html = response.content.decode()
     assert 'class="theme-dark"' in html
     assert html.count('data-fmt="24"') == 2
-    assert "Powered by" in html and 'href="https://example.com/"' in html
+    assert "Powered by" in html and 'href="https://www.example.com/"' in html
 
 
 def test_other_pages_cannot_be_framed(client):
@@ -208,7 +208,7 @@ def test_embed_contains_no_current_time(client, monkeypatch):
 def test_widget_page_shows_code_for_the_preview(client):
     html = client.get("/widget/").content.decode()
     assert (
-        "&lt;iframe src=&quot;https://example.com/embed/clock/?c=london,new-york,tokyo&amp;fmt=12"
+        "&lt;iframe src=&quot;https://www.example.com/embed/clock/?c=london,new-york,tokyo&amp;fmt=12"
         "&amp;theme=auto&quot; title=&quot;World clock&quot; width=&quot;320&quot; "
         "height=&quot;188&quot;"
     ) in html

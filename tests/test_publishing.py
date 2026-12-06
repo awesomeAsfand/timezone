@@ -63,6 +63,16 @@ def test_release_wave_without_a_key_does_not_ping():
     ping.assert_not_called()
 
 
+@pytest.mark.parametrize("domain", ["example.com", "www.example.com"])
+def test_release_wave_on_the_placeholder_domain_does_not_ping(domain):
+    with (
+        override_settings(INDEXNOW_KEY="abc123", SITE_DOMAIN=domain),
+        mock.patch("pages.management.commands.release_wave.indexnow_ping") as ping,
+    ):
+        call_command("release_wave", size=2, stdout=io.StringIO())
+    ping.assert_not_called()
+
+
 def test_dry_run_publishes_nothing():
     before = Page.objects.filter(published=True).count()
     call_command("release_wave", size=3, dry_run=True, stdout=io.StringIO())

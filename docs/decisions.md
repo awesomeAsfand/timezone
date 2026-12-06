@@ -9,7 +9,7 @@ Dated record of choices made for this project and the reason for each.
 | Frontend | Option 1: Django templates, Tailwind CSS (standalone CLI, no Node.js), plain JavaScript modules |
 | Consent banner | Shown to every visitor |
 | Sentry | Not added |
-| Main address | The bare domain (`example.com`); `www` redirects to it |
+| Main address | `www` (`www.example.com`); the bare domain redirects to it. Changed from the bare domain on 7 December 2026 (Asfand), before launch |
 | AI training crawlers (GPTBot, ClaudeBot, Google-Extended, CCBot) | Allowed |
 | Brand name and `/llms.txt` | Ask again before Phase 4 |
 | Droplet | 2 GB; staging is started only when needed |

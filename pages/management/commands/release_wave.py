@@ -44,7 +44,11 @@ class Command(BaseCommand):
         self.stdout.write(
             self.style.SUCCESS(f"Wave {wave.wave}: published {len(wave.pages)} pages ({summary}).")
         )
-        if no_ping or not settings.INDEXNOW_KEY or settings.SITE_DOMAIN == "example.com":
+        if (
+            no_ping
+            or not settings.INDEXNOW_KEY
+            or settings.SITE_DOMAIN.removeprefix("www.") == "example.com"
+        ):
             self.stdout.write("IndexNow not notified (no key, no real domain, or --no-ping).")
         else:
             urls = [absolute(p.path) for p in wave.pages if p.is_live]
