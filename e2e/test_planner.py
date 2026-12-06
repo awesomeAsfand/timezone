@@ -320,8 +320,9 @@ def test_touch_targets_are_at_least_44px(page):
           .filter((el) => el.offsetParent !== null)
           // Examples inside a sentence are inline targets, exempt under WCAG 2.5.8.
           // The row buttons beside a city's name repeat the city dialog's full-size ones
-          // (WCAG 2.5.8's equivalent-control exception).
-          .filter((el) => !el.matches('.ex, .ra-b'))
+          // (WCAG 2.5.8's equivalent-control exception). The add and convert boxes are 32px
+          // on purpose (Asfand), above WCAG 2.5.8's 24px; checked separately below.
+          .filter((el) => !el.matches('.ra-b') && !el.closest('.gin'))
           .map((el) => ({id: el.id || el.className || el.tagName, r: el.getBoundingClientRect()}))
           .filter((x) => x.r.width < 44 || x.r.height < 44)
           .map((x) => `${x.id} ${Math.round(x.r.width)}x${Math.round(x.r.height)}`)"""
@@ -362,13 +363,6 @@ def test_every_hour_is_labelled_and_new_days_are_tagged(page):
     expect(page.locator('#pl-grid .c[data-r="3"] .dtag')).to_have_count(1)
 
 
-def test_examples_convert_when_chosen(page):
-    open_planner(page, "london,tokyo")
-    page.locator("#pl-res .ex", has_text="noon Tokyo").click()
-    expect(page.locator("#pl-ask")).to_have_value("noon Tokyo")
-    expect(page.locator("#pl-res")).to_contain_text("12:00 pm Tokyo")
-
-
 def test_slot_summary_and_best_times_follow_the_selection(page):
     page.clock.install(time="2026-12-08T06:00:00Z")  # a Tuesday
     open_planner(page, "london,new-york")
@@ -406,3 +400,28 @@ def test_row_buttons_give_way_to_the_dialog_on_a_phone(page):
     page.set_viewport_size({"width": 375, "height": 800})
     open_planner(page, "london,tokyo")
     expect(page.locator("#pl-grid .ra").first).to_be_hidden()
+
+
+def test_input_row_sits_in_the_grid_card(page):
+    open_planner(page, "london,new-york")
+    row = page.locator(".gridcard .gin")
+    expect(row.locator("#pl-addq")).to_be_visible()
+    expect(row.locator("#pl-ask")).to_be_visible()
+    assert row.locator("#pl-addq").bounding_box()["x"] < row.locator("#pl-ask").bounding_box()["x"]
+    expect(page.locator("#pl-res")).to_have_text("")  # no examples line
+    for sel in ["#pl-addq", "#pl-ask", ".gin .btn.go"]:
+        box = page.locator(sel).bounding_box()
+        assert box["height"] >= 24, sel  # WCAG 2.5.8 (AA)
+
+
+def test_city_suggestions_are_not_cut_off_by_the_grid_card(page):
+    open_planner(page, "london,new-york")
+    page.fill("#pl-addq", "tok")
+    option = page.locator("#pl-sug [role=option]").first
+    expect(option).to_be_visible()
+    box = option.bounding_box()
+    hit = page.evaluate(
+        "([x, y]) => document.elementFromPoint(x, y)?.closest('#pl-sug') !== null",
+        [box["x"] + box["width"] / 2, box["y"] + box["height"] / 2],
+    )
+    assert hit

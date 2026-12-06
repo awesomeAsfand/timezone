@@ -26,13 +26,13 @@
 /* --- the whole site: a light grey page with white cards, navy accents
    (reference/Overlap Home Page (standalone-v1).html). */
 :root {
-  --page: light-dark(#f6f7fb, #0b0d1e);
+  --page: light-dark(#dadde8, #0b0d1e);
   --card: light-dark(#fff, #14172e);
   --ink: light-dark(#141726, #eef0ff);
-  --mute: light-dark(#585d75, #a6aacb);
-  --ink2: light-dark(#3d4159, #c5c8e0);
-  --line: light-dark(#e3e5ef, #2a2d4a);
-  --soft: light-dark(#eef0f6, #1d2140);
+  --mute: light-dark(#2a2e45, #a6aacb);
+  --ink2: light-dark(#181b2e, #c5c8e0);
+  --line: light-dark(#a9adc2, #2a2d4a);
+  --soft: light-dark(#c3c7d6, #1d2140);
   --navy: light-dark(#1f2160, #c9c6ff);
   --acc: #ff4f2b;
   --display: "Inter Tight", Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
@@ -43,7 +43,7 @@ body { min-height: 100vh; background: var(--page); color: var(--ink); -webkit-fo
 
 /* Header: brand, page links, city search and the theme switch. It stays at the top on wide
    screens only; on a phone it would take too much of the screen. */
-.site-hd { position: relative; z-index: 20; background: color-mix(in srgb, var(--page) 92%, transparent); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
+.site-hd { position: relative; z-index: 20; background: color-mix(in srgb, light-dark(#e2e4ec, #0b0d1e) 95%, transparent); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
 @media (min-width: 768px) { .site-hd { position: sticky; top: 0; } }
 .site-hd nav { max-width: 1360px; margin: 0 auto; padding: 10px max(4vw, 16px); min-height: 64px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; }
 .brand { display: flex; align-items: center; gap: 10px; min-height: 44px; color: var(--ink); text-decoration: none; }
@@ -112,7 +112,7 @@ body { min-height: 100vh; background: var(--page); color: var(--ink); -webkit-fo
    Everything is scoped to .pl so it cannot clash with Tailwind's utilities. */
 .pl {
   --bg: var(--card);
-  --panel: light-dark(#f6f7fb, #1b1f3b);
+  --panel: light-dark(#e2e4ec, #1b1f3b);
   /* Night, twilight and daytime are toned down so working hours (gold) stand out. */
   --night: light-dark(#34376f, #1b1d4c);
   --twi: light-dark(#dcd8f6, #3d3a80);
@@ -131,7 +131,7 @@ body { min-height: 100vh; background: var(--page); color: var(--ink); -webkit-fo
   & .stack { display: flex; flex-direction: column; gap: 14px; }
   & button, & input, & select { font: inherit; color: inherit; }
   & .btn { min-height: 44px; padding: 0 14px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); border-radius: 10px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
-  & .btn:hover { border-color: light-dark(#9da1b8, #5a5e85); }
+  & .btn:hover { border-color: light-dark(#4a4f66, #5a5e85); }
   & .btn.sq { width: 44px; padding: 0; font-size: 18px; line-height: 1; flex: none; }
   & :focus-visible { outline: 3px solid var(--acc); outline-offset: 2px; }
   & .num { font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -153,15 +153,18 @@ body { min-height: 100vh; background: var(--page); color: var(--ink); -webkit-fo
   /* --- the selected slot and its share buttons */
   & .gb { padding-top: 24px; }
   & .gb.bare { padding-top: 8px; }
-  & .sharebar { display: flex; flex-direction: column; gap: 14px; padding: 14px 16px; }
-  & .sb-top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
-  & .sb-key { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--mute); }
+  /* One wrapping row: the slot, then the calendar, send and copy groups and the clock format. */
+  & .sharebar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 28px; padding: 14px 16px; }
+  & .sb-info { display: flex; flex-direction: column; gap: 7px; min-width: 0; }
+  & .sb-trow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; min-height: 34px; }
+  & .sb-key { display: flex; align-items: center; gap: 8px; font-size: 12.5px; font-weight: 600; color: var(--mute); }
   & .sb-key i { width: 12px; height: 12px; border-radius: 3px; border: 3px solid var(--acc); }
   & .sb-title { font: 700 18px/1.2 var(--display); white-space: normal; }
-  & .seg { margin-left: auto; display: flex; gap: 2px; padding: 2px; border-radius: 10px; background: var(--soft); border: 1px solid var(--line); }
+  /* The share groups and the clock switch stay together at the right, and wrap as one block. */
+  & .sb-acts { margin-left: auto; display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 28px; }
+  & .seg { display: flex; gap: 2px; padding: 2px; border-radius: 10px; background: var(--soft); border: 1px solid var(--line); }
   & .seg button { min-height: 44px; padding: 0 12px; border: 0; border-radius: 7px; background: transparent; color: var(--mute); font-size: 13px; font-weight: 500; cursor: pointer; }
   & .seg button[aria-pressed="true"] { background: var(--card); color: var(--navy); font-weight: 600; box-shadow: 0 1px 2px rgb(20 23 38 / 0.12); }
-  & .sb-groups { display: flex; flex-wrap: wrap; gap: 10px 28px; align-items: flex-start; }
   & .tsg { display: flex; flex-direction: column; gap: 7px; }
   & .tsg .sh { margin: 0; font-size: 12.5px; font-weight: 600; color: var(--mute); }
   & .ibs { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -177,16 +180,18 @@ body { min-height: 100vh; background: var(--page); color: var(--ink); -webkit-fo
   & .tsmsg.show { margin: 0; font-size: 13px; color: var(--mute); display: grid; gap: 6px; max-width: 40em; }
 
   /* --- inputs: convert a time, add a city */
-  & .inputs { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 8px 10px; padding: 10px; border-radius: 14px; }
+  /* The first row of the grid card: add a city (left), convert a time (right). The 32px boxes
+     are below the brief's 44px on purpose (Asfand); they meet WCAG 2.5.8's 24px. */
+  & .gin { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); column-gap: 8px; padding: 8px 10px; border-bottom: 1px solid var(--line); background: var(--card); border-radius: 15px 15px 0 0; }
   & .ask { display: flex; gap: 8px; align-items: center; }
   /* 46px tall, so the input inside (which takes the clicks) is a full 44px. */
-  & .field { flex: 1; display: flex; align-items: center; gap: 10px; min-height: 46px; padding: 0 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); color: var(--mute); cursor: text; }
-  & .field.dashed { border: 1px dashed light-dark(#c9ccdb, #4a4e75); }
+  & .field { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; min-height: 32px; padding: 0 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: var(--mute); cursor: text; }
+  & .field.dashed { border: 1px dashed light-dark(#a9adc2, #4a4e75); }
   & .field:focus-within { outline: 3px solid var(--acc); outline-offset: 2px; }
-  & .field input { flex: 1; align-self: stretch; min-width: 0; border: 0; outline: none; background: none; color: var(--ink); font-size: 16px; }
+  & .field input { flex: 1; align-self: stretch; min-width: 0; border: 0; outline: none; background: none; color: var(--ink); font-size: 14px; }
   & .field svg { flex: none; }
-  & .cnt { font-size: 12.5px; color: light-dark(#6c7089, #8d91b0); }
-  & .btn.go { min-height: 46px; background: var(--sky); border-color: var(--sky); color: #fff; font-weight: 600; font-size: 14px; padding: 0 16px; }
+  & .cnt { font-size: 12px; color: light-dark(#6c7089, #8d91b0); }
+  & .btn.go { min-height: 32px; background: var(--sky); border-color: var(--sky); color: #fff; font-weight: 600; font-size: 13px; padding: 0 12px; border-radius: 8px; }
   & .btn.go:hover { background: #2b2d6e; }
   & .add { position: relative; }
   & .sug { position: absolute; z-index: 9; left: 0; right: 0; top: calc(100% + 6px); background: var(--bg); color: var(--ink); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 10px 30px rgb(0 0 0 / 0.25); max-height: 320px; overflow: auto; }
@@ -194,20 +199,19 @@ body { min-height: 100vh; background: var(--page); color: var(--ink); -webkit-fo
   & .sug [role="option"] { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 44px; padding: 6px 12px; cursor: pointer; }
   & .sug [role="option"][aria-selected="true"], & .sug [role="option"]:hover { background: var(--panel); }
   & .sug p { margin: 0; padding: 12px; color: var(--mute); }
-  & .res { grid-column: 1 / -1; margin: 0; padding: 2px 4px; min-height: 1.55em; font-size: 14px; color: var(--mute); }
+  & .res { grid-column: 1 / -1; margin: 0; padding: 0 4px; font-size: 14px; color: var(--mute); }
+  & .res:not(:empty) { margin-top: 6px; }
   & .res b { color: var(--ink); }
-  /* Examples inside a sentence: inline targets, which WCAG 2.5.8 exempts from target size. */
-  & .ex { display: inline; padding: 0; border: 0; background: none; color: var(--navy); font-weight: 600; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
 
   /* --- the hour grid in its card, with the day and week strip on top */
-  & .gridcard { --lw: 210px; overflow: hidden; }
+  & .gridcard { --lw: 210px; }  /* not overflow: hidden, which would cut off the city suggestions */
   & .gtop { display: grid; grid-template-columns: var(--lw) minmax(0, 1fr); border-bottom: 1px solid var(--line); }
   & .gcorner { display: flex; flex-direction: column; justify-content: center; padding: 8px 14px; font-size: 12px; line-height: 1.25; color: var(--mute); border-right: 1px solid var(--line); }
   & .gcorner b { color: var(--ink); font-weight: 600; }
   & .gdays { display: flex; align-items: center; gap: 6px; padding: 8px 10px; min-width: 0; }
   & .days { display: flex; gap: 4px; flex: 1; min-width: 0; overflow-x: auto; padding: 2px; }
   /* position: relative keeps the screen-reader text (.sr-only) inside the scrolling strip. */
-  & .days button { position: relative; flex: 1 0 74px; min-height: 44px; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 2px 6px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); cursor: pointer; line-height: 1.2; white-space: nowrap; }
+  & .days button { position: relative; flex: 1 0 74px; min-height: 44px; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 2px 4px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); cursor: pointer; line-height: 1.2; white-space: nowrap; }
   & .days button b { display: flex; align-items: center; gap: 5px; font-size: 13px; font-weight: 600; }
   & .days button small { font-size: 11.5px; font-variant-numeric: tabular-nums; color: var(--mute); }
   & .days .tdot { width: 5px; height: 5px; border-radius: 50%; background: var(--acc); }
@@ -218,7 +222,7 @@ body { min-height: 100vh; background: var(--page); color: var(--ink); -webkit-fo
   /* The date box covers its label, so a click anywhere opens the browser's calendar. */
   & .dpick .dp { position: absolute; inset: -1px; width: calc(100% + 2px); height: calc(100% + 2px); opacity: 0; cursor: pointer; border: 0; padding: 0; }
   & .dpick:focus-within { outline: 3px solid var(--acc); outline-offset: 2px; }
-  & .sc { overflow: auto; max-height: 470px; }
+  & .sc { overflow: auto; max-height: 470px; border-radius: 0 0 15px 15px; }
   & .g { position: relative; display: grid; grid-template-columns: var(--lw) repeat(24, minmax(46px, 1fr)); min-width: calc(var(--lw) + 1104px); user-select: none; -webkit-user-select: none; }
   & .rw { display: contents; }
   & .lab { position: sticky; left: 0; z-index: 3; background: var(--bg); border-right: 1px solid var(--line); border-top: 1px solid var(--line); display: flex; flex-direction: column; justify-content: center; line-height: 1.25; }
@@ -235,13 +239,13 @@ body { min-height: 100vh; background: var(--page); color: var(--ink); -webkit-fo
   & .nm b { font-weight: 600; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   & .nm .sub { font-size: 12.5px; }
   & .nm:hover b { text-decoration: underline; }
-  & .pill { flex: none; font-size: 11px; font-weight: 600; line-height: 1.4; padding: 1px 7px; border-radius: 99px; white-space: nowrap; font-variant-numeric: tabular-nums; background: light-dark(#eef0f6, #262a4d); color: var(--mute); }
+  & .pill { flex: none; font-size: 11px; font-weight: 600; line-height: 1.4; padding: 1px 7px; border-radius: 99px; white-space: nowrap; font-variant-numeric: tabular-nums; background: light-dark(#c3c7d6, #262a4d); color: var(--mute); }
   & .pill.hm { background: light-dark(var(--sky), #eef0ff); color: light-dark(#fff, #141726); }
   & .nm:focus-visible, & .lab.hd0:focus-visible { outline: 3px solid var(--acc); outline-offset: -3px; }
   & .f { position: relative; height: 46px; background: var(--panel); cursor: pointer; color: var(--mute); font-size: 12px; display: flex; align-items: flex-end; justify-content: center; }
   & .f i { position: absolute; left: 3px; right: 3px; bottom: 0; border-radius: 5px 5px 0 0; background: color-mix(in srgb, var(--work) 45%, transparent); }
   & .f.all i { background: var(--work); }
-  & .f > span[aria-hidden] { position: relative; padding-bottom: 5px; font-variant-numeric: tabular-nums; color: light-dark(#3d4159, var(--ink)); }
+  & .f > span[aria-hidden] { position: relative; padding-bottom: 5px; font-variant-numeric: tabular-nums; color: light-dark(#181b2e, var(--ink)); }
   & .f.all > span[aria-hidden] { color: #3b2a00; font-weight: 700; }
   & .c { position: relative; padding: 12px 1.5px 4px; border-top: 1px solid var(--line); font-variant-numeric: tabular-nums; white-space: nowrap; cursor: pointer; }
   & .c .v { height: 46px; border-radius: 7px; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.1; }
@@ -280,7 +284,7 @@ body { min-height: 100vh; background: var(--page); color: var(--ink); -webkit-fo
   & .len { display: flex; align-items: center; gap: 6px; }
   & .len b { min-width: 40px; text-align: center; }
   & .tl { width: 100%; border-collapse: collapse; font-size: 15px; }
-  & .tl th, & .tl td { padding: 10px 8px; border-top: 1px solid light-dark(#eceef5, #262a4a); vertical-align: middle; text-align: left; font-weight: 400; }
+  & .tl th, & .tl td { padding: 10px 8px; border-top: 1px solid light-dark(#bcc0d1, #262a4a); vertical-align: middle; text-align: left; font-weight: 400; }
   & .tl th { padding-left: 22px; font-weight: 500; }
   & .tl td:nth-child(2) { text-align: right; }
   & .tl td:last-child { text-align: right; width: 1%; padding-right: 22px; }
@@ -334,14 +338,16 @@ body { min-height: 100vh; background: var(--page); color: var(--ink); -webkit-fo
   & #pl-wnote { margin: 8px 0 0; }
 
   @media (max-width: 860px) {
-    & .two, & .inputs { grid-template-columns: minmax(0, 1fr); }
+    & .two { grid-template-columns: minmax(0, 1fr); }
     & .gtop { grid-template-columns: minmax(0, 1fr); }
     & .gcorner { border-right: 0; border-bottom: 1px solid var(--line); flex-direction: row; gap: 8px; }
   }
   @media (max-width: 600px) {
     & .gridcard { --lw: 118px; }
+    & .gin { grid-template-columns: minmax(0, 1fr); row-gap: 8px; }
+    & .field input { font-size: 16px; }  /* below 16px, iPhones zoom the page into the box */
     & .ra { display: none; }  /* no room beside the name: the city's dialog has both buttons */
-    & .seg { margin-left: 0; }
+    & .sb-acts { margin-left: 0; }
     & .nm, & .lab.hd0 { padding: 6px 8px; }
     & .nm .nl { flex-wrap: wrap; gap: 2px 6px; }
     & .gdays { flex-wrap: wrap; }

@@ -716,13 +716,6 @@ $("pl-askf").addEventListener("submit", (e) => {
   e.preventDefault();
   convert();
 });
-// The examples under the inputs ("Try 9:30 London, …") convert themselves when chosen.
-$("pl-res").addEventListener("click", (e) => {
-  const ex = e.target.closest(".ex");
-  if (!ex) return;
-  $("pl-ask").value = ex.textContent;
-  convert();
-});
 
 // ------------------------------------------------------------ city settings
 

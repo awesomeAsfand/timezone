@@ -436,3 +436,36 @@ Changed from the design, on purpose:
   line (the version stays on /how-it-works/). One line is kept, hidden: if the zone API
   cannot be reached, a warning says the times come from the browser's own rules (the
   brief's accuracy safeguard: old devices carry outdated rules).
+- **No staging server** (Asfand, 6 December 2026). The brief's staging copy
+  (`staging.example.com`, a `staging` branch, production only from a merged staging pull
+  request) is dropped for Phase 6: a simple site does not need it. Production deploys from
+  `main` after the tests pass in GitHub Actions. What stands in for staging: the local Docker
+  setup and the e2e tests before merging, a database backup before every migration, the
+  `/healthz/` check that fails a bad deploy, and the one-command rollback to the previous
+  image. One copy of the stack also means a 2 GB Droplet is enough, and the Cloudflare Origin
+  Certificate needs only the bare domain and `www`.
+- **More contrast in light mode** (Asfand, 6 December 2026), from his list of colour
+  changes: secondary text #585d75 → #3d4159, body text #3d4159 → #262a40, faint labels
+  #9da1b8 → #6b7088, card borders #e3e5ef → #c9ccdb, light dividers #eceef5 → #d6d9e4,
+  other dividers and fills #eef0f6 → #dde0ea, page background → #e6e8f0, subtle fills
+  #f6f7fb → #eceef4, header rgba(236,238,244,.94). Dark mode is unchanged.
+- **Light mode darkened again** (Asfand, 6 December 2026), second pass: secondary text
+  #2a2e45, body text #181b2e, faint labels #4a4f66, card borders #a9adc2, light dividers
+  #bcc0d1, other dividers and fills #c3c7d6, page #dadde8, subtle fills #e2e4ec, header
+  rgba(226,228,236,.95). ("Muted labels" #4f546b → #363a52 is not used anywhere.)
+- **Week strip days**: date on top, detail (cities in working hours · hours) underneath,
+  44px tall, so both lines always show; side padding 4px (was 6px) for more text room in
+  the narrow 74px days.
+- **Inputs inside the grid card; share buttons in the slot row** (Asfand, 6 December 2026).
+  The separate card with the converter, the add-city box and the "Try 9:30 London…"
+  examples is gone. The add-city box (left) and the converter (right, a little wider) are
+  the first row of the grid card, above the week strip, at 32px tall. That is below the
+  brief's 44px on purpose; it meets WCAG 2.5.8's 24px (AA), and the touch-target test checks
+  24px for that row. The examples are gone, but the line under the boxes still shows a
+  conversion's answer or error; it is empty, and takes no space, until then. On phones the
+  two boxes stack and their text stays 16px, because iPhones zoom into smaller text boxes.
+  The grid card no longer clips its content (that would cut off the city suggestions); the
+  grid's scroll area rounds the bottom corners instead. In the card above the grid, the
+  slot, the calendar, send and copy groups and the am/pm switch share one wrapping row.
+  The share groups and the switch sit together at the right of that row and wrap as one
+  block, so on a narrower screen they move under the slot together.
