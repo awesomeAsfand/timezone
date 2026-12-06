@@ -26,7 +26,7 @@ document.addEventListener("click", (e) => {
 
 
 def open_planner(page, cities=LIST):
-    page.goto(f"/meeting-planner/#{cities}")
+    page.goto(f"/#{cities}")
     expect(page.locator("#planner")).to_have_attribute("data-ready", "true")
 
 
@@ -112,6 +112,8 @@ def test_slot_link_reopens_the_same_cities_date_and_time(page, context, errors):
     context.grant_permissions(["clipboard-read", "clipboard-write"])
     open_planner(page)
     page.locator("#pl-days button").nth(2).click()  # two days ahead
+    # A slot in the day's last hour cannot grow, so pick 10:00 rather than keep the current hour.
+    page.locator('#pl-grid .c[data-r="1"][data-i="10"]').click()
     page.locator("#pl-lp").click()  # two hours long
     title = page.locator("#pl-stitle").inner_text()
     times = page.locator("#pl-stab").inner_text()
@@ -128,7 +130,7 @@ def test_slot_link_reopens_the_same_cities_date_and_time(page, context, errors):
     expect(page.locator("#pl-stitle")).to_have_text(title)
     assert page.locator("#pl-stab").inner_text() == times
     expect(page.locator("#meeting-times li")).to_have_count(3)
-    # The visitor's own list in /meeting-planner/ is not replaced by the shared one.
+    # The visitor's own list on the planner is not replaced by the shared one.
     assert page.evaluate("() => location.hash") == ""
     assert errors == []
 

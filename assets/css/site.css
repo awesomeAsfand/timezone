@@ -78,6 +78,8 @@ body { min-height: 100vh; background: var(--page); color: var(--ink); -webkit-fo
 
 /* Home page: links to city, pair and zone pages in cards. Cities and zone converters sit side
    by side; the city pairs, a much longer list, get a full-width card with the links in columns. */
+/* The planner's how-to under the home page's planner, in line with the link groups. */
+.home-use { max-width: 1360px; margin: 0 auto; padding: 24px max(4vw, 16px) 12px; }
 .lcards { max-width: 1360px; margin: 0 auto; padding: 8px max(4vw, 16px) 0; display: grid; gap: 12px; }
 .page-end { max-width: 1360px; margin: 0 auto; padding: 24px max(4vw, 16px) 0; }
 /* Each group of links is a collapsed details element: a bar with its title and count. */
@@ -270,7 +272,9 @@ body { min-height: 100vh; background: var(--page); color: var(--ink); -webkit-fo
   & .now i::before { content: ""; position: absolute; top: -5px; left: -4px; width: 10px; height: 10px; border-radius: 50%; background: var(--acc); }
   & .lg { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 0; font-size: 13px; color: var(--mute); padding: 0; list-style: none; }
   & .lg li { display: inline-flex; align-items: center; gap: 6px; }
-  & .lg i { display: inline-block; width: 20px; height: 14px; border-radius: 4px; }
+  /* The edge keeps the pale swatches (early or evening, daytime) visible on the grey page. */
+  & .lg i { display: inline-block; width: 20px; height: 14px; border-radius: 4px; box-shadow: inset 0 0 0 1px light-dark(rgb(42 46 69 / 0.45), rgb(220 224 255 / 0.3)); }
+  & .lg i.lsel { box-shadow: none; }
   & .lg i.lsel { border: 3px solid var(--acc); }
 
   /* --- the Selected slot and Best times panels */

@@ -6,7 +6,6 @@ live only when it is added here.
 
 STATIC_PAGES = {
     "home": ("/", "World clock and meeting planner"),
-    "planner": ("/meeting-planner/", "Meeting planner"),
     "how-it-works": ("/how-it-works/", "How it works"),
     "about": ("/about/", "About"),
     "contact": ("/contact/", "Contact"),

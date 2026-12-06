@@ -19,7 +19,7 @@ SITE_DOMAIN = env("SITE_DOMAIN", "example.com")
 SITE_NAME = env("SITE_NAME", "example.com")
 # The person named on the About page, and the address on the Contact page (empty: the page
 # says the address is coming; fill it in before launch).
-SITE_OWNER = env("SITE_OWNER", "Asfand")
+SITE_OWNER = env("SITE_OWNER", "")  # empty: no name on the About page
 CONTACT_EMAIL = env("CONTACT_EMAIL", "")
 
 INSTALLED_APPS = [

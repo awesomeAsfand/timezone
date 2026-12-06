@@ -1,8 +1,6 @@
 """Every page a visitor or crawler can open, apart from the APIs and the health check."""
 
-import re
 from datetime import UTC, datetime
-from pathlib import Path
 
 from django.conf import settings
 from django.db.models import Count, Q
@@ -331,55 +329,24 @@ def home(request):
     return _serve(request, page, preview, build)
 
 
-def meeting_planner(request):
-    page, preview = _static_find(request, "planner")
-
-    def build():
-        seo = _static_seo(
-            page,
-            preview,
-            "Meeting planner: find a time across time zones",
-            "Line up the hours of up to 12 cities, see who is at work, on a weekend or asleep, "
-            "and pick the best meeting time. Friday–Saturday weekends and clock changes "
-            "included.",
-            image="planner",
-        )
-        return "pages/meeting_planner.html", {"seo": seo, **planner_context()}, None
-
-    return _serve(request, page, preview, build)
-
-
 # ----------------------------------------------------------------- static pages
-
-
-def _data_log() -> list[list[str]]:
-    """Rows of the table in docs/data-log.md, newest first: [date, dataset, change, by]."""
-    path = Path(settings.BASE_DIR) / "docs" / "data-log.md"
-    if not path.exists():
-        return []
-    rows = []
-    for line in path.read_text(encoding="utf-8").splitlines():
-        cells = [c.strip() for c in line.strip().strip("|").split("|")]
-        if len(cells) == 4 and re.match(r"\d{4}-\d{2}-\d{2}$", cells[0]):
-            rows.append(cells)
-    return rows
 
 
 STATIC_DESCRIPTIONS = {
     "about": (
         "About this site",
-        "Who runs this world clock and meeting planner, where its "
+        "What this world clock and meeting planner does, where its "
         "times come from, and how to report a wrong time.",
     ),
     "how-it-works": (
         "How it works: data sources and updates",
         "Where the times, clock "
         "changes, weekend days and city names come from, how often each is "
-        "updated, and a dated log of every data change.",
+        "updated.",
     ),
     "contact": (
         "Contact",
-        "How to reach the person behind this site and report a wrong time or weekend.",
+        "How to get in touch and report a wrong time or weekend.",
     ),
     "privacy": (
         "Privacy",
@@ -407,7 +374,6 @@ def static_page(request, key):
                 "tzdata": timemath.tzdata_version(),
                 "cities": City.objects.count(),
                 "rules": rules,
-                "log": _data_log(),
             }
         return f"pages/static/{key}.html", context, None
 

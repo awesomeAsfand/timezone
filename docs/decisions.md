@@ -469,3 +469,15 @@ Changed from the design, on purpose:
   slot, the calendar, send and copy groups and the am/pm switch share one wrapping row.
   The share groups and the switch sit together at the right of that row and wrap as one
   block, so on a narrower screen they move under the slot together.
+- **No data log or owner's name on the public pages** (Asfand, 6 December 2026). How it
+  works no longer shows the data log: its "By" column named people. `docs/data-log.md` is
+  still kept, for the project only. The About and Contact pages show no name unless
+  `SITE_OWNER` is set; it is empty by default. This drops two things the brief asked for
+  (a public dated log, and an About page naming the person behind the site, for E-E-A-T).
+- **One planner page: the home page** (Asfand, 6 December 2026). The home page and
+  `/meeting-planner/` showed the same planner, so Google would treat them as duplicates.
+  `/meeting-planner/` now redirects permanently (301) to `/`; a city list after `#` carries
+  over. Every link points to `/`; the header's "Meeting planner" link is gone (the logo leads home); a shared
+  slot (`/meeting/`) has `/` as its canonical address; the page is gone from the registry,
+  so it leaves the sitemap and llms.txt. Its "How to use the planner" section moved to the
+  home page. A world-clock home page (the planner kept on its own page) was tried and dropped.

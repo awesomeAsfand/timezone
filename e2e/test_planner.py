@@ -11,7 +11,7 @@ import pytest
 from axe_playwright_python.sync_playwright import Axe
 from playwright.sync_api import expect
 
-PLANNER = "/meeting-planner/"
+PLANNER = "/"
 
 
 def open_planner(page, cities=""):

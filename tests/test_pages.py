@@ -16,7 +16,6 @@ pytestmark = pytest.mark.django_db
 
 PAGES = {
     "/": "World clock, time zone converter and meeting planner",
-    "/meeting-planner/": "Meeting planner: find a time across time zones",
     "/time/london/": "Time in London, United Kingdom",
     "/london-to-new-york/": "London to New York City time",
     "/pst-to-ist/": "PST to IST",
@@ -196,9 +195,15 @@ def test_pair_page_planner_starts_with_its_two_cities(client):
     assert len(re.findall(r"<h1[\s>]", html)) == 1
 
 
-@pytest.mark.parametrize("url", ["/", "/meeting-planner/"])
-def test_planner_pages_render_without_javascript(client, url):
-    html = html_of(client, url)
+def test_old_planner_address_redirects_to_the_home_page(client):
+    response = client.get("/meeting-planner/")
+    assert response.status_code == 301 and response["Location"] == "/"
+    for url in ["/", "/llms.txt", *(f"/sitemaps/{n}-1.xml" for n in views.SITEMAP_TYPES)]:
+        assert "/meeting-planner/" not in html_of(client, url), url
+
+
+def test_planner_page_renders_without_javascript(client):
+    html = html_of(client, "/")
 
     # Headings and explanations are in the server's HTML; JavaScript fills in the figures.
     for text in ["Selected slot", "Best times", 'role="grid"']:
@@ -220,6 +225,15 @@ def test_a_new_release_does_not_serve_the_old_cache(client, settings):
 
     settings.RELEASE = "two"
     assert "2 January 2027" in html_of(client, "/about/")
+
+
+def test_static_pages_carry_no_personal_details(client, settings):
+    settings.SITE_OWNER = ""
+    settings.CONTACT_EMAIL = ""
+    for url in ("/how-it-works/", "/about/", "/contact/", "/privacy/", "/terms/"):
+        html = html_of(client, url)
+        assert "Data log" not in html and "Asfand" not in html, url
+    assert "built and run by" not in html_of(client, "/about/")
 
 
 def test_pair_page_puts_the_time_difference_in_a_card_under_best_times(client):

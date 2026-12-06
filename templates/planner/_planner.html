@@ -6,7 +6,7 @@ card with the city and time inputs and the week strip on top, then the slot and 
 static/js/planner/main.js draws the grid and fills the panels.
 Context: planner_seed, planner_defaults, planner_preload (pages.planner.planner_context), and
 optionally planner_title and planner_intro for the heading block on the planner's own pages
-(home, meeting planner), or planner_bare=True on a page with its own h1 and answer (city and
+(the home page), or planner_bare=True on a page with its own h1 and answer (city and
 zone pairs, a shared slot), which leaves the heading block out: the grid speaks for itself.
 {% endcomment %}
 <div class="pl" id="planner"{% if planner_preload %} data-embedded="true"{% endif %}>
@@ -116,7 +116,7 @@ zone pairs, a shared slot), which leaves the heading block out: the grid speaks 
           <p class="note" id="pl-bnote">The planner lists the hours when the most cities are in working hours.</p>
           <ol id="pl-best"></ol>
           <p class="note" id="pl-bday"></p>
-          <p class="note sm">Working hours are 9:00 to 17:00 unless you change them, and each city’s weekend days are left out.</p>
+          <p class="note sm">Working hours are 9:00 to 17:00 unless you change them by clicking on the city name, and each city’s weekend days are left out.</p>
         </div>
         {% if planner_extra %}{% include planner_extra %}{% endif %}
       </div>

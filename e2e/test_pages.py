@@ -34,7 +34,7 @@ def test_city_page_clock_shows_the_city_time(page, errors):
 
 
 def test_pair_page_planner_leaves_the_saved_list_alone(page, errors):
-    page.goto("/meeting-planner/#tokyo,dubai")
+    page.goto("/#tokyo,dubai")
     expect(page.locator("#planner")).to_have_attribute("data-ready", "true")
 
     page.goto("/london-to-new-york/")
@@ -79,7 +79,7 @@ def test_no_horizontal_overflow_on_a_phone(page, url):
 
 def test_theme_toggle_overrides_the_system_setting(page, errors):
     page.emulate_media(color_scheme="light")
-    page.goto("/meeting-planner/#london,tokyo")
+    page.goto("/#london,tokyo")
     expect(page.locator("#planner")).to_have_attribute("data-ready", "true")
     light = page.locator('#theme-toggle [data-theme-set="light"]')
     dark = page.locator('#theme-toggle [data-theme-set="dark"]')

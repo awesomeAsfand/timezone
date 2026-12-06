@@ -27,9 +27,9 @@ def meeting(request):
     seo = Seo(
         "Meeting time in every city",
         "A meeting time shared from the meeting planner, in each person's local time.",
-        "/meeting-planner/",
+        "/",
         indexable=False,
-        breadcrumbs=[("Meeting planner", "/meeting-planner/")],
+        breadcrumbs=[("Meeting time", "/meeting/")],
     )
     try:
         slot = share.parse_slot_link(request.GET)

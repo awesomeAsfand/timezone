@@ -1,5 +1,6 @@
 from django.conf import settings
 from django.urls import path, re_path
+from django.views.generic import RedirectView
 
 from . import extras, views
 
@@ -7,7 +8,9 @@ app_name = "pages"
 
 urlpatterns = [
     path("", views.home, name="home"),
-    path("meeting-planner/", views.meeting_planner, name="meeting_planner"),
+    # The planner lives on the home page only; the old address is kept as a permanent redirect.
+    # Browsers carry a city list after # over to the new address.
+    path("meeting-planner/", RedirectView.as_view(url="/", permanent=True)),
     path("time/<slug:slug>/", views.city_page, name="city"),
     path("about/", views.static_page, {"key": "about"}, name="about"),
     path("how-it-works/", views.static_page, {"key": "how-it-works"}, name="how_it_works"),
