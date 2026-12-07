@@ -58,7 +58,7 @@ jobs:
       - name: Production settings pass Django's deploy checks
         env:
           DJANGO_SETTINGS_MODULE: config.settings.production
-          DJANGO_ALLOWED_HOSTS: example.com
+          DJANGO_ALLOWED_HOSTS: www.example.com
           DJANGO_SECRET_KEY: ci-only-${{ github.run_id }}-a-long-random-looking-value-for-check
           DJANGO_ADMIN_URL: staff/
         run: python manage.py check --deploy --fail-level WARNING

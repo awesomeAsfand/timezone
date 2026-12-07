@@ -15,7 +15,7 @@ DEBUG = False
 ALLOWED_HOSTS = env_list("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1")
 
 # The public domain (bare domain, no www), used in canonical links, sitemaps and embeds.
-SITE_DOMAIN = env("SITE_DOMAIN", "example.com")
+SITE_DOMAIN = env("SITE_DOMAIN", "www.example.com")  # the main address: www
 SITE_NAME = env("SITE_NAME", "example.com")
 # The person named on the About page, and the address on the Contact page (empty: the page
 # says the address is coming; fill it in before launch).
