@@ -14,7 +14,7 @@ SECRET_KEY = env("DJANGO_SECRET_KEY")
 DEBUG = False
 ALLOWED_HOSTS = env_list("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1")
 
-# The public domain (bare domain, no www), used in canonical links, sitemaps and embeds.
+# The main address (with www), used in canonical links, sitemaps and embeds.
 SITE_DOMAIN = env("SITE_DOMAIN", "www.example.com")  # the main address: www
 SITE_NAME = env("SITE_NAME", "example.com")
 # The person named on the About page, and the address on the Contact page (empty: the page
@@ -31,6 +31,8 @@ INSTALLED_APPS = [
     "django.contrib.staticfiles",
     "django.contrib.humanize",
     "django.contrib.postgres",
+    "django_otp",
+    "django_otp.plugins.otp_totp",
     "accounts",
     "core",
     "places",
@@ -42,12 +44,15 @@ MIDDLEWARE = [
     # Answers /healthz/ before host checks and HTTPS redirects, so probes from
     # inside the server work in every environment.
     "core.middleware.HealthCheckMiddleware",
+    "core.middleware.ContentSecurityPolicyMiddleware",
     "django.middleware.security.SecurityMiddleware",
     "whitenoise.middleware.WhiteNoiseMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
+    # Marks a request as verified after a two-factor code (django-otp).
+    "django_otp.middleware.OTPMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
@@ -113,6 +118,31 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 # The admin lives at a non-default path in production (set DJANGO_ADMIN_URL).
 ADMIN_URL = env("DJANGO_ADMIN_URL", "admin/")
+# Two-factor login for the admin (an authenticator app code after the password). On in
+# production, because the admin decides which pages Google sees; off locally. Add a code
+# generator for a user with `python manage.py add_totp <username>`.
+ADMIN_REQUIRE_2FA = env_bool("ADMIN_REQUIRE_2FA", False)
+OTP_TOTP_ISSUER = SITE_NAME
+
+# Content Security Policy, added to every response by core.middleware. No inline scripts
+# anywhere (structured data is a JSON block, which CSP does not run); Google Analytics is
+# allowed, as Google documents for GA4. Inline styles stay allowed: the planner sets bar
+# heights and grid positions in style attributes. A view may set its own directives (the
+# widget's frame-ancestors) and they win.
+GA_HOSTS = "https://*.googletagmanager.com"
+GA_DATA = "https://*.google-analytics.com https://*.analytics.google.com"
+CONTENT_SECURITY_POLICY = {
+    "default-src": "'self'",
+    "script-src": f"'self' {GA_HOSTS}",
+    "style-src": "'self' 'unsafe-inline'",
+    "img-src": f"'self' data: {GA_DATA} {GA_HOSTS}",
+    "connect-src": f"'self' {GA_DATA} {GA_HOSTS}",
+    "font-src": "'self'",
+    "object-src": "'none'",
+    "base-uri": "'self'",
+    "form-action": "'self'",
+    "frame-ancestors": "'none'",
+}
 
 # Google Analytics 4 (behind the consent banner). Empty means no analytics code, no banner.
 GA4_MEASUREMENT_ID = env("GA4_MEASUREMENT_ID", "")

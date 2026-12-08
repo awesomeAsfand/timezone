@@ -1,0 +1,99 @@
+"""Refresh the list of Cloudflare IP ranges in two places:
+
+  --caddy            deploy/cloudflare-ips.caddy (whose X-Real-IP Caddy trusts); commit
+                     the change and it goes out with the next deploy.
+  --firewall ID      the DigitalOcean Cloud Firewall: ports 80 and 443 accept only these
+                     ranges. Needs DIGITALOCEAN_TOKEN (a token with firewall read and
+                     update). Other rules (SSH) are left as they are.
+
+Cloudflare changes the list rarely; check every few months, or when Cloudflare announces
+a change. Run it locally, in the web container:
+
+  docker compose run --rm --no-deps -e DIGITALOCEAN_TOKEN web \
+      python scripts/cloudflare_ips.py --caddy --firewall <firewall-id>
+"""
+
+import argparse
+import datetime
+import json
+import os
+import sys
+import urllib.request
+from pathlib import Path
+
+LISTS = ["https://www.cloudflare.com/ips-v4", "https://www.cloudflare.com/ips-v6"]
+CADDY_FILE = Path(__file__).resolve().parent.parent / "deploy" / "cloudflare-ips.caddy"
+API = "https://api.digitalocean.com/v2/firewalls/"
+WEB_PORTS = {"80", "443"}
+
+
+def cloudflare_ranges() -> list[str]:
+    ranges = []
+    for url in LISTS:
+        with urllib.request.urlopen(url, timeout=20) as response:
+            ranges += [line.strip() for line in response.read().decode().split() if line]
+    if len(ranges) < 10:
+        sys.exit(f"Only {len(ranges)} ranges came back from Cloudflare; not changing anything.")
+    return ranges
+
+
+def write_caddy(ranges: list[str]) -> None:
+    day = datetime.date.today()
+    today = f"{day.day} {day:%B %Y}"
+    CADDY_FILE.write_text(
+        f"# Cloudflare's IP ranges (https://www.cloudflare.com/ips/), checked {today}.\n"
+        "# Caddy trusts CF-Connecting-IP only from these. "
+        "Refresh: scripts/cloudflare_ips.py --caddy\n"
+        f"trusted_proxies static {' '.join(ranges)}\n"
+    )
+    print(f"Wrote {len(ranges)} ranges to {CADDY_FILE}")
+
+
+def call(method: str, url: str, token: str, body=None) -> dict:
+    request = urllib.request.Request(
+        url,
+        method=method,
+        data=json.dumps(body).encode() if body is not None else None,
+        headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"},
+    )
+    with urllib.request.urlopen(request, timeout=30) as response:
+        return json.loads(response.read() or b"{}")
+
+
+def update_firewall(firewall_id: str, ranges: list[str]) -> None:
+    token = os.environ.get("DIGITALOCEAN_TOKEN")
+    if not token:
+        sys.exit("Set DIGITALOCEAN_TOKEN.")
+    firewall = call("GET", API + firewall_id, token)["firewall"]
+    inbound = [r for r in firewall["inbound_rules"] if r["ports"] not in WEB_PORTS]
+    inbound += [
+        {"protocol": "tcp", "ports": port, "sources": {"addresses": ranges}}
+        for port in sorted(WEB_PORTS)
+    ]
+    body = {
+        "name": firewall["name"],
+        "inbound_rules": inbound,
+        "outbound_rules": firewall["outbound_rules"],
+        "droplet_ids": firewall["droplet_ids"],
+        "tags": firewall["tags"],
+    }
+    call("PUT", API + firewall_id, token, body)
+    print(f"Firewall {firewall['name']}: ports 80 and 443 now accept {len(ranges)} ranges")
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    parser.add_argument("--caddy", action="store_true")
+    parser.add_argument("--firewall", metavar="ID")
+    args = parser.parse_args()
+    if not args.caddy and not args.firewall:
+        parser.error("say --caddy, --firewall ID, or both")
+    ranges = cloudflare_ranges()
+    if args.caddy:
+        write_caddy(ranges)
+    if args.firewall:
+        update_firewall(args.firewall, ranges)
+
+
+if __name__ == "__main__":
+    main()

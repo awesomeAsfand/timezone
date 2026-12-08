@@ -1,0 +1,113 @@
+# Production on the Droplet, in /srv/timezone. Run through scripts/deploy.sh, which the
+# deploy workflow (.github/workflows/deploy.yml) calls after the tests pass.
+#
+# Settings come from /srv/timezone/.env, written by the deploy job from the PRODUCTION_ENV
+# GitHub Secret (see deploy/production.env.example); deploy.sh adds IMAGE_TAG to it.
+name: timezone
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
+x-app: &app
+  image: ${IMAGE:?set IMAGE in .env}:${IMAGE_TAG:?set IMAGE_TAG (deploy.sh does)}
+  env_file: .env
+  environment:
+    DJANGO_SETTINGS_MODULE: config.settings.production
+    DATABASE_URL: postgres://timezone:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@db:5432/timezone
+    REDIS_URL: redis://redis:6379/0
+    # Part of every page cache key, so a deploy never serves pages cached by the last one.
+    RELEASE: ${IMAGE_TAG}
+  volumes:
+    - downloads:/downloads
+  depends_on:
+    db:
+      condition: service_healthy
+    redis:
+      condition: service_healthy
+  restart: unless-stopped
+  logging: *logging
+
+services:
+  caddy:
+    image: caddy:2.11.9
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      SITE_DOMAIN: ${SITE_DOMAIN:?set SITE_DOMAIN}
+      BARE_DOMAIN: ${BARE_DOMAIN:?set BARE_DOMAIN}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./deploy/cloudflare-ips.caddy:/etc/caddy/cloudflare-ips.caddy:ro
+      - ./certs:/etc/caddy/certs:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    # Started with web, not after it is healthy: a deploy whose web container fails its
+    # check must still get as far as deploy.sh putting the previous image back.
+    depends_on:
+      - web
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:2019/config/"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    restart: unless-stopped
+    logging: *logging
+
+  web:
+    <<: *app
+    # The image's health check calls /healthz/ (database and cache).
+
+  db:
+    image: postgres:18
+    environment:
+      POSTGRES_DB: timezone
+      POSTGRES_USER: timezone
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+    volumes:
+      - pgdata:/var/lib/postgresql
+    shm_size: 256mb
+    # Not published: only the other containers reach the database.
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U timezone -d timezone"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+    logging: *logging
+
+  redis:
+    image: redis:8-alpine
+    # A cache only: no saving to disk, and the least-used keys go when it is full.
+    command: ["redis-server", "--maxmemory", "128mb", "--maxmemory-policy", "allkeys-lru",
+              "--save", "", "--appendonly", "no"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+    logging: *logging
+
+  backup:
+    build: ./deploy/backup
+    image: timezone-backup:local
+    env_file: .env
+    environment:
+      DATABASE_URL: postgres://timezone:${POSTGRES_PASSWORD}@db:5432/timezone
+    depends_on:
+      db:
+        condition: service_healthy
+    # tini as PID 1, so the nightly loop stops at once on `docker compose down`.
+    init: true
+    restart: unless-stopped
+    logging: *logging
+
+volumes:
+  pgdata:
+  downloads:
+  caddy_data:
+  caddy_config:

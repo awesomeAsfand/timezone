@@ -1,0 +1,53 @@
+# Caddy in front of Django, behind Cloudflare's proxy (docker-compose.prod.yml).
+#
+# - HTTPS with the Cloudflare Origin Certificate in /etc/caddy/certs (Cloudflare SSL/TLS
+#   mode "Full (strict)"). Caddy never asks Let's Encrypt for a certificate.
+# - The bare domain redirects permanently to the main address (www).
+# - The visitor's real IP comes from Cloudflare's CF-Connecting-IP header, trusted only
+#   from Cloudflare's own ranges, and goes to Django as X-Real-IP.
+# - Access logs (JSON) are kept 30 days for the weekly AI crawler count
+#   (scripts/crawler-report.sh).
+#
+# SITE_DOMAIN (www.worldtimetally.com) and BARE_DOMAIN (worldtimetally.com) come from .env.
+{
+	# Certificates are loaded from files below; no automatic certificates.
+	auto_https disable_certs
+
+	servers {
+		import /etc/caddy/cloudflare-ips.caddy
+		client_ip_headers CF-Connecting-IP
+	}
+}
+
+(origin_tls) {
+	tls /etc/caddy/certs/origin.pem /etc/caddy/certs/origin.key
+}
+
+{$BARE_DOMAIN} {
+	import origin_tls
+	redir https://{$SITE_DOMAIN}{uri} permanent
+}
+
+{$SITE_DOMAIN} {
+	import origin_tls
+
+	log {
+		output file /data/logs/access.log {
+			roll_size 50MiB
+			roll_keep_for 720h
+		}
+		format json
+	}
+
+	request_body {
+		max_size 1MB
+	}
+
+	encode zstd gzip
+
+	header -Server
+
+	reverse_proxy web:8000 {
+		header_up X-Real-IP {client_ip}
+	}
+}
