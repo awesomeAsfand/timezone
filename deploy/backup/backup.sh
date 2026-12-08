@@ -13,7 +13,8 @@
 # Settings (environment): DATABASE_URL, BACKUP_S3_ENDPOINT (fra1.digitaloceanspaces.com),
 # BACKUP_S3_BUCKET, BACKUP_S3_ACCESS_KEY, BACKUP_S3_SECRET_KEY, optional BACKUP_PING_URL
 # (a dead man's switch such as healthchecks.io, called after each nightly success), and
-# BACKUP_REMOTE to write somewhere else (a local folder in tests).
+# BACKUP_REMOTE to write somewhere else (a local folder in tests). With no bucket set,
+# backups are off: the schedule waits, and the health check passes.
 set -euo pipefail
 
 export RCLONE_CONFIG_SPACES_TYPE=s3
@@ -79,6 +80,10 @@ run() {
 }
 
 schedule() {
+  if ! configured; then
+    log "backups are off (BACKUP_S3_BUCKET is empty); this container just waits"
+    exec sleep infinity
+  fi
   local at="${BACKUP_TIME:-02:30}"
   date -u +%s >"$STATE/started"
   log "nightly backups at $at UTC"
@@ -95,6 +100,7 @@ schedule() {
 
 health() {
   # Unhealthy after a failed night, or when no backup has worked for 26 hours.
+  configured || exit 0 # backups are off: nothing to check
   [ ! -e "$STATE/failed" ] || exit 1
   local since
   since="$(cat "$STATE/last-success" 2>/dev/null || cat "$STATE/started" 2>/dev/null || echo 0)"

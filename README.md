@@ -244,7 +244,7 @@ The site runs on one DigitalOcean Droplet as five containers (`docker-compose.pr
 | `web` | Django under Gunicorn, the image built by GitHub Actions |
 | `db` | PostgreSQL 18, data in the `pgdata` volume, not reachable from outside |
 | `redis` | The cache (128 MB, nothing saved to disk) |
-| `backup` | The nightly database backup to DigitalOcean Spaces |
+| `backup` | The nightly database backup to DigitalOcean Spaces (off until a bucket is set) |
 
 Visitors reach it only through Cloudflare: the Droplet's firewall accepts ports 80 and 443
 from Cloudflare's addresses only, and SSH (22) from your own IP. Files on the Droplet live in
@@ -290,8 +290,8 @@ Do these once, in order. Values in angle brackets are yours.
 1. Create a Droplet: Ubuntu 26.04 LTS (or 24.04 LTS), Basic, Regular, **2 GB / 1 CPU**, a
    region near most visitors (London or Frankfurt for Europe, South Asia and the Gulf), your
    SSH key, and tick **Monitoring** (memory and disk graphs and alerts).
-2. Create a Spaces bucket (for example `worldtimetally-backups`, private, same region) and a
-   Spaces access key for it.
+2. (Optional, backups are off for now.) A Spaces bucket and an access key limited to
+   it, with read, write and delete; see "Back up and restore".
 3. Networking, Firewalls: create a firewall for the Droplet with inbound rules
    - SSH, TCP 22: your own IP only;
    - HTTP, TCP 80 and HTTPS, TCP 443: Cloudflare's ranges. Easiest: create the firewall
@@ -368,7 +368,7 @@ Merge or push to `main`. `.github/workflows/deploy.yml` then:
 3. lets its runner's IP through the firewall to SSH, copies the Compose file, Caddy's
    settings, the scripts, `.env` (from `PRODUCTION_ENV`) and the certificate to
    `/srv/timezone`, and runs `scripts/deploy.sh <commit>` there, which pulls the image,
-   **backs up the database**, migrates, restarts, and waits up to 60 seconds for
+   **backs up the database** (when backups are on), migrates, restarts, and waits up to 60 seconds for
    `/healthz/` to answer 200. If it does not, the previous image is put back and the job
    fails. The firewall is closed again in every case;
 4. checks `https://www.worldtimetally.com/healthz/` through Cloudflare.
@@ -397,7 +397,15 @@ are pulled from the registry, so log in first, see "Useful commands").
 
 ### Back up and restore
 
-**Backups** run every night at 02:30 UTC: a full `pg_dump` to Spaces, in `database/daily/`
+**Backups are off for now** (Asfand, 8 December 2026): `BACKUP_S3_BUCKET` is empty, so the
+`backup` container only waits, deploys skip their backup, and a restore saves the current
+database to `/srv/timezone/restore/` before replacing it. Most data can be rebuilt
+(`import_data`, then the same number of `release_wave` runs); what would be lost is the
+publishing dates and the admin login. To turn backups on: create a Spaces bucket in the
+Droplet's region (private, no CDN) and a Spaces access key limited to it with read, write
+and delete, fill in the four `BACKUP_S3_` values in `PRODUCTION_ENV`, and deploy.
+
+When they are on, **backups** run every night at 02:30 UTC: a full `pg_dump` to Spaces, in `database/daily/`
 (14 kept) and, on Sundays, `database/weekly/` (8 kept). Every deploy and every restore first
 saves one in `database/manual/` (10 kept). If `BACKUP_PING_URL` is set (a free
 healthchecks.io check, for example), each good night pings it, and you get an email when a

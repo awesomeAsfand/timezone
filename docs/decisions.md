@@ -550,3 +550,10 @@ Changed from the design, on purpose:
   ignored, the admin only at its secret path with the second-factor login, and the crawler
   report were checked. Not tested: real Cloudflare, Spaces, the DigitalOcean firewall API and
   GitHub Actions itself; the first real deploy will test them.
+- **Backups off at launch** (Asfand, 8 December 2026): no Spaces bucket. With
+  `BACKUP_S3_BUCKET` empty the backup container waits and reports healthy, deploys skip the
+  pre-migration backup, and a production restore saves the current database to
+  `/srv/timezone/restore/` first. The brief's nightly off-server backups are therefore not in
+  use; the database is mostly rebuildable (GeoNames, the tables in `data/`, waves released
+  again in the same order), but publishing dates, admin users and their authenticators would
+  be lost with the Droplet. Filling in the four `BACKUP_S3_` settings turns backups on.

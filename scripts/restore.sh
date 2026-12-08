@@ -3,10 +3,11 @@
 #
 #   scripts/restore.sh local <file.dump>           into the local Docker setup
 #   scripts/restore.sh production <file.dump>      on the Droplet, in /srv/timezone
-#   scripts/restore.sh production latest           the newest backup in Spaces
+#   scripts/restore.sh production latest           the newest backup in Spaces (if on)
 #   scripts/restore.sh production daily/timezone-2026-12-08T023000Z.dump
 #
-# Production first takes a fresh backup (manual/), so a restore can itself be undone.
+# Production first saves the current database (to Spaces when backups are on, otherwise to
+# restore/ on the Droplet), so a restore can itself be undone.
 # The site is stopped while the database is replaced; the cache is emptied afterwards.
 # Add --yes to skip the question.
 set -euo pipefail
@@ -20,11 +21,11 @@ case "$where" in
   local) COMPOSE=(docker compose) ;;
   production) COMPOSE=(docker compose -f docker-compose.prod.yml) ;;
   *)
-    sed -n '2,11p' "$0"
+    sed -n '2,12p' "$0"
     exit 2
     ;;
 esac
-[ -n "$source" ] || { sed -n '2,11p' "$0"; exit 2; }
+[ -n "$source" ] || { sed -n '2,12p' "$0"; exit 2; }
 
 log() { echo "==> $*"; }
 
@@ -48,8 +49,15 @@ if [ "$answer" != --yes ]; then
 fi
 
 if [ "$where" = production ]; then
-  log "Backing up the current database first"
-  "${COMPOSE[@]}" run --rm backup backup.sh run manual
+  if grep -qE '^BACKUP_S3_BUCKET=.+' .env; then
+    log "Backing up the current database first"
+    "${COMPOSE[@]}" run --rm backup backup.sh run manual
+  else
+    mkdir -p restore
+    before="restore/before-restore-$(date -u +%Y-%m-%dT%H%M%SZ).dump"
+    log "Saving the current database first, to $before"
+    "${COMPOSE[@]}" exec -T db pg_dump -U timezone --format=custom timezone >"$before"
+  fi
 fi
 
 log "Stopping the site"
