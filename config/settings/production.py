@@ -1,4 +1,4 @@
-"""Production (and staging) on the Droplet, behind Cloudflare and Caddy."""
+"""Production on the Droplet, behind Cloudflare and Caddy."""
 
 from config.env import env, env_bool, env_int, env_list
 
@@ -22,6 +22,11 @@ SECURE_CONTENT_TYPE_NOSNIFF = True
 SESSION_COOKIE_SECURE = True
 CSRF_COOKIE_SECURE = True
 X_FRAME_OPTIONS = "DENY"
+
+# The admin asks for an authenticator code after the password (django-otp).
+ADMIN_REQUIRE_2FA = env_bool("ADMIN_REQUIRE_2FA", True)
+# Caddy puts the visitor's IP (Cloudflare's CF-Connecting-IP) in X-Real-IP.
+CLIENT_IP_HEADER = env("CLIENT_IP_HEADER", "HTTP_X_REAL_IP")
 
 STORAGES = {
     "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},

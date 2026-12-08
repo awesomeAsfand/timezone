@@ -128,3 +128,30 @@ def test_home_link_groups_open_when_chosen(page, errors):
     expect(link).to_be_visible()
     expect(link).to_have_accessible_name("London to New York City time")
     assert errors == []
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "/",
+        "/time/london/",
+        "/london-to-new-york/",
+        "/pst-to-ist/",
+        "/widget/",
+        "/embed/clock/?c=london,tokyo",
+        "/meeting/?c=karachi,london&d=2026-12-07&t=09:00Z&len=60",
+    ],
+)
+def test_content_security_policy_blocks_nothing_the_site_uses(page, url):
+    """The policy (core.middleware) must not stop any script, style or request the pages
+    make themselves: the planner, clocks, widget builder and theme switch."""
+    page.add_init_script(
+        "window.__csp = []; document.addEventListener('securitypolicyviolation',"
+        " (e) => window.__csp.push(`${e.violatedDirective} ${e.blockedURI}`));"
+    )
+    response = page.goto(url)
+    assert "default-src 'self'" in response.headers["content-security-policy"]
+    page.wait_for_load_state("networkidle")
+    if page.locator("#planner").count():
+        expect(page.locator("#planner")).to_have_attribute("data-ready", "true")
+    assert page.evaluate("window.__csp") == []

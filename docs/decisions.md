@@ -42,6 +42,10 @@ Every package and the reason it is here.
 - **tzdata**: pinned IANA time zone rules for `zoneinfo`, updated by Dependabot.
 - **astral**: sunrise and sunset on city pages, from each city's coordinates (the brief
   names it; small, pure Python, no further dependencies).
+- **django-otp**: two-factor login for the admin (the brief asks for it; it names this
+  package). Authenticator-app codes (TOTP) only.
+- **segno**: draws the QR code `add_totp` prints in the terminal, so setting up the
+  authenticator app is a scan, not typing a 32-letter key. Pure Python, no dependencies.
 
 ### Development and CI (`requirements/dev.txt`)
 
@@ -481,3 +485,75 @@ Changed from the design, on purpose:
   slot (`/meeting/`) has `/` as its canonical address; the page is gone from the registry,
   so it leaves the sitemap and llms.txt. Its "How to use the planner" section moved to the
   home page. A world-clock home page (the planner kept on its own page) was tried and dropped.
+
+## Phase 6: production (8 December 2026)
+
+- **Domain: worldtimetally.com** (Asfand, 8 December 2026), registered on Cloudflare. The main
+  address is `https://www.worldtimetally.com`; `worldtimetally.com` redirects to it (Caddy,
+  301). The domain lives only in production settings (`PRODUCTION_ENV`); local development
+  and the tests keep `www.example.com`.
+- **Site name "World Time Tally"** in `deploy/production.env.example` (`SITE_NAME`), shown in
+  the header, titles and structured data. Assumed from the domain; to be confirmed by Asfand.
+- **Versions checked today**: Caddy 2.11.9, django-otp 1.8.0, segno 1.6.6, GitHub Actions
+  (checkout v7, docker login v4, build-push v7, setup-buildx v4, delete-package-versions v5).
+  Docker supports Ubuntu 26.04 LTS; the provisioning script works on 24.04 and 26.04.
+  GitHub's Container Registry is free for storage and transfer at present, also for
+  private images; the workflow keeps the newest 15 images anyway.
+- **SSH from GitHub Actions through a firewall that allows only Asfand's IP.** The brief
+  asks for both, and they conflict: GitHub's runners have no fixed addresses. The deploy job
+  adds its runner's IP to the DigitalOcean firewall for port 22 and removes it at the end
+  (also when the deploy fails), with a token limited to firewall changes. SSH stays closed
+  to everyone else, and keys only.
+- **Everything production needs comes from GitHub Secrets on every deploy**: `.env`
+  (`PRODUCTION_ENV`), the Cloudflare Origin Certificate and its key. Nothing is edited by
+  hand on the server, and a new Droplet needs only `provision.sh` and a deploy.
+- **The deploy backs up the database before migrating**, and if `/healthz/` (through Caddy)
+  does not answer 200 within 60 seconds it puts the previous image back and fails the job.
+  `scripts/deploy.sh rollback` is the one-command rollback; both were tried in the local
+  rehearsal below. `RELEASE` is the image's commit, so each deploy starts with a fresh page
+  cache.
+- **Backups**: a `backup` container built on the server from `postgres:18` (the same
+  `pg_dump` version as the database) and Debian's `rclone`, which uploads to Spaces. Nightly
+  at 02:30 UTC into `daily/` (14 kept) and, on Sundays, `weekly/` (8 kept); `manual/` (10
+  kept) for the copy each deploy and each restore makes first. Dumps are PostgreSQL's custom
+  format, checked by reading them back before upload. The container reports unhealthy after
+  a failed night; an optional `BACKUP_PING_URL` (healthchecks.io or similar) gives an email
+  when a night is missed, which DigitalOcean's monitoring cannot see.
+- **Caddy trusts `CF-Connecting-IP` only from Cloudflare's ranges** (`deploy/cloudflare-ips.caddy`,
+  refreshed by `scripts/cloudflare_ips.py`, which also updates the firewall), and passes the
+  visitor's IP to Django as `X-Real-IP` (`CLIENT_IP_HEADER`, the default in production).
+  Access logs are JSON, kept 30 days, for `scripts/crawler-report.sh` (the brief's weekly AI
+  crawler count). They hold visitors' IP addresses; the privacy page now says logs are kept 30 days
+  and that Cloudflare delivers the site.
+- **Content Security Policy** (`core.middleware`, every environment, so the browser tests
+  see it): scripts only from the site and Google Analytics' documented hosts, no inline
+  scripts (JSON structured data is not run, so it is allowed), no plugins, no framing except
+  the widget (`frame-ancestors *` there). Inline styles stay allowed: the planner sets bar
+  heights and grid positions in `style` attributes, and moving them to classes is not worth
+  it for the small risk. A browser test checks that no page breaks the policy.
+- **Two-factor login for the admin in production** (`ADMIN_REQUIRE_2FA`, on by default in
+  production settings, off locally). The admin keeps its instance and registrations; its
+  class adds django-otp's check. `add_totp` prints a QR code for an authenticator app.
+- **Redis is a cache only** in production: 128 MB, least-used keys dropped, nothing written
+  to disk.
+- **Caddy starts with web, not after web is healthy.** Found in the rehearsal: when Caddy
+  waited for a healthy web, a broken release made `docker compose up` fail before the deploy
+  script could put the previous release back.
+- **Dependabot** also watches the backup image and the Compose files (Caddy, PostgreSQL,
+  Redis), but never proposes a new PostgreSQL major version: that needs a dump and restore.
+- **Local rehearsal, 8 December 2026.** The production stack ran on Asfand's computer with a
+  local image registry, a local S3 server standing in for Spaces and a self-signed
+  certificate: first deploy, deploy with backup and migration, a broken release reverted
+  automatically, `rollback`, a nightly backup, `restore.sh production latest` and by name,
+  and `restore.sh local` into the local Docker setup (the local database was saved first
+  and put back). Bare domain to `www` 301, security headers, a faked `CF-Connecting-IP`
+  ignored, the admin only at its secret path with the second-factor login, and the crawler
+  report were checked. Not tested: real Cloudflare, Spaces, the DigitalOcean firewall API and
+  GitHub Actions itself; the first real deploy will test them.
+- **Backups off at launch** (Asfand, 8 December 2026): no Spaces bucket. With
+  `BACKUP_S3_BUCKET` empty the backup container waits and reports healthy, deploys skip the
+  pre-migration backup, and a production restore saves the current database to
+  `/srv/timezone/restore/` first. The brief's nightly off-server backups are therefore not in
+  use; the database is mostly rebuildable (GeoNames, the tables in `data/`, waves released
+  again in the same order), but publishing dates, admin users and their authenticators would
+  be lost with the Droplet. Filling in the four `BACKUP_S3_` settings turns backups on.

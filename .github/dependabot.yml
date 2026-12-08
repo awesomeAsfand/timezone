@@ -10,10 +10,24 @@ updates:
       dev-tools:
         patterns: ["pytest*", "ruff", "pip-audit"]
 
+  # The Dockerfile, the backup image, and the images in both Compose files (PostgreSQL,
+  # Redis, Caddy).
   - package-ecosystem: docker
+    directories: ["/", "/deploy/backup"]
+    schedule:
+      interval: weekly
+    ignore:
+      # A new PostgreSQL major version needs a dump and restore: upgrade by hand.
+      - dependency-name: postgres
+        update-types: ["version-update:semver-major"]
+
+  - package-ecosystem: docker-compose
     directory: /
     schedule:
       interval: weekly
+    ignore:
+      - dependency-name: postgres
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: github-actions
     directory: /

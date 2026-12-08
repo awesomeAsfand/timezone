@@ -163,7 +163,8 @@ def test_embed_can_be_framed_by_any_site_and_is_noindex(client):
 
     assert response.status_code == 200
     assert "X-Frame-Options" not in response
-    assert response["Content-Security-Policy"] == "frame-ancestors *"
+    csp = response["Content-Security-Policy"]
+    assert "frame-ancestors *" in csp and "default-src 'self'" in csp
     assert response["X-Robots-Tag"] == "noindex"
     html = response.content.decode()
     assert 'class="theme-dark"' in html

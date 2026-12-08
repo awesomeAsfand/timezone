@@ -1,9 +1,9 @@
 name: CI
 
+# Pull requests run it here; pushes to main run it inside deploy.yml before deploying.
 on:
   pull_request:
-  push:
-    branches: [main, staging]
+  workflow_call:
 
 permissions:
   contents: read
@@ -89,3 +89,24 @@ jobs:
           push: false
           cache-from: type=gha
           cache-to: type=gha,mode=max
+      - name: Backup image builds
+        run: docker build deploy/backup
+      - name: Caddy config is valid
+        run: |
+          mkdir -p /tmp/certs
+          openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=test \
+            -keyout /tmp/certs/origin.key -out /tmp/certs/origin.pem
+          image="$(grep -oP 'image: \Kcaddy:\S+' docker-compose.prod.yml)"
+          docker run --rm -e SITE_DOMAIN=www.example.com -e BARE_DOMAIN=example.com \
+            -v "$PWD/deploy/Caddyfile:/etc/caddy/Caddyfile:ro" \
+            -v "$PWD/deploy/cloudflare-ips.caddy:/etc/caddy/cloudflare-ips.caddy:ro" \
+            -v /tmp/certs:/etc/caddy/certs:ro \
+            "$image" caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+      - name: Production Compose file is valid
+        run: >-
+          touch .env &&
+          IMAGE=ghcr.io/example/site IMAGE_TAG=test POSTGRES_PASSWORD=x SITE_DOMAIN=www.example.com
+          BARE_DOMAIN=example.com
+          docker compose -f docker-compose.prod.yml --env-file /dev/null config --quiet
+      - name: Shell scripts pass shellcheck
+        run: shellcheck scripts/*.sh deploy/backup/backup.sh

@@ -1,8 +1,10 @@
+from django.conf import settings
 from django.http import JsonResponse
 
 from .health import run_checks
 
 HEALTH_PATH = "/healthz/"
+CSP = "Content-Security-Policy"
 
 
 class HealthCheckMiddleware:
@@ -29,4 +31,26 @@ class HealthCheckMiddleware:
         )
         response["Cache-Control"] = "no-store"
         response["X-Robots-Tag"] = "noindex"
+        return response
+
+
+class ContentSecurityPolicyMiddleware:
+    """Add settings.CONTENT_SECURITY_POLICY to every response.
+
+    A view that sets its own header (the widget sets `frame-ancestors *`) keeps those
+    directives; the rest of the policy is filled in around them.
+    """
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        response = self.get_response(request)
+        policy = dict(getattr(settings, "CONTENT_SECURITY_POLICY", {}))
+        for part in response.get(CSP, "").split(";"):
+            name, _, value = part.strip().partition(" ")
+            if name:
+                policy[name] = value.strip()
+        if policy:
+            response[CSP] = "; ".join(f"{name} {value}" for name, value in policy.items())
         return response

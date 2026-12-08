@@ -1,0 +1,136 @@
+name: Deploy
+
+# Every push to main: the full CI (lint, tests, browser tests, image build), then the
+# production image goes to GitHub Container Registry and the Droplet runs it.
+#
+# The deploy job runs only when the repository variable DEPLOY_ENABLED is "true", so main
+# can be pushed before the server exists. Secrets and variables it needs are listed in
+# README.md, "Deploy".
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+
+  image:
+    needs: ci
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      image: ${{ steps.name.outputs.image }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: name
+        run: echo "image=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build and push the production image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          target: production
+          push: true
+          # One manifest per image, so the cleanup below never removes part of one.
+          provenance: false
+          tags: ${{ steps.name.outputs.image }}:${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Keep the newest 15 images in the registry
+        # Housekeeping only: never let it stop a deploy.
+        continue-on-error: true
+        uses: actions/delete-package-versions@v5
+        with:
+          package-name: ${{ github.event.repository.name }}
+          package-type: container
+          min-versions-to-keep: 15
+
+  deploy:
+    needs: image
+    if: vars.DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    environment: production
+    permissions:
+      contents: read
+      packages: read
+    env:
+      HOST: deploy@${{ secrets.DROPLET_IP }}
+      APP: /srv/timezone
+      DO_TOKEN: ${{ secrets.DIGITALOCEAN_TOKEN }}
+      FIREWALL: ${{ vars.FIREWALL_ID }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Let this runner through the firewall to SSH
+        run: |
+          ip="$(curl -fsS --retry 3 https://api.ipify.org)"
+          [[ "$ip" =~ ^[0-9.]+$ ]] || { echo "Could not find this runner's IPv4 address" >&2; exit 1; }
+          echo "RUNNER_IP=$ip" >> "$GITHUB_ENV"
+          curl -fsS -X POST "https://api.digitalocean.com/v2/firewalls/$FIREWALL/rules" \
+            -H "Authorization: Bearer $DO_TOKEN" -H "Content-Type: application/json" \
+            -d "{\"inbound_rules\":[{\"protocol\":\"tcp\",\"ports\":\"22\",\"sources\":{\"addresses\":[\"$ip/32\"]}}]}"
+          sleep 5
+
+      - name: SSH key
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+        run: |
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/id_ed25519
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/id_ed25519 ~/.ssh/known_hosts
+
+      - name: Copy the Compose file, Caddy, scripts, settings and certificate
+        env:
+          PRODUCTION_ENV: ${{ secrets.PRODUCTION_ENV }}
+          ORIGIN_CERT: ${{ secrets.ORIGIN_CERT }}
+          ORIGIN_KEY: ${{ secrets.ORIGIN_KEY }}
+        run: |
+          tar czf - docker-compose.prod.yml deploy scripts | ssh "$HOST" "tar xzf - -C $APP"
+          printf '%s\n' "$PRODUCTION_ENV" | ssh "$HOST" "umask 077; cat > $APP/.env.new"
+          printf '%s\n' "$ORIGIN_CERT" | ssh "$HOST" "umask 077; cat > $APP/certs/origin.pem"
+          printf '%s\n' "$ORIGIN_KEY" | ssh "$HOST" "umask 077; cat > $APP/certs/origin.key"
+
+      - name: Deploy
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          printf "%s" "$GHCR_TOKEN" |
+            ssh "$HOST" "docker login ghcr.io -u '${{ github.actor }}' --password-stdin"
+          status=0
+          ssh "$HOST" "$APP/scripts/deploy.sh ${{ github.sha }}" || status=$?
+          ssh "$HOST" "docker logout ghcr.io" || true
+          exit $status
+
+      - name: Close the firewall again
+        if: always() && env.RUNNER_IP != ''
+        run: |
+          curl -fsS -X DELETE "https://api.digitalocean.com/v2/firewalls/$FIREWALL/rules" \
+            -H "Authorization: Bearer $DO_TOKEN" -H "Content-Type: application/json" \
+            -d "{\"inbound_rules\":[{\"protocol\":\"tcp\",\"ports\":\"22\",\"sources\":{\"addresses\":[\"$RUNNER_IP/32\"]}}]}"
+
+      - name: The site answers through Cloudflare
+        run: |
+          for i in $(seq 1 12); do
+            curl -fsS -o /dev/null -m 10 "https://${{ vars.SITE_DOMAIN }}/healthz/" && exit 0
+            sleep 5
+          done
+          echo "https://${{ vars.SITE_DOMAIN }}/healthz/ did not answer 200" >&2
+          exit 1
