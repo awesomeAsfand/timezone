@@ -13,7 +13,7 @@ x-logging: &logging
 
 x-app: &app
   # Built on the server from this checkout, one image per commit (old ones allow rollback).
-  image: timezone-web:${IMAGE_TAG:?set IMAGE_TAG (deploy.sh does)}
+  image: worldtimetally-web:${IMAGE_TAG:?set IMAGE_TAG (deploy.sh does)}
   build:
     context: .
     target: production

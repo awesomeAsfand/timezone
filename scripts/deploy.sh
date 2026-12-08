@@ -17,7 +17,7 @@ cd "$(dirname "$0")/.."
 COMPOSE=(docker compose -f docker-compose.prod.yml)
 HISTORY=.deploy-history # one tag per line, the live one last
 KEEP_IMAGES=5
-IMAGE=timezone-web
+IMAGE=worldtimetally-web
 
 log() { echo "==> $*"; }
 
@@ -61,7 +61,7 @@ prune_images() {
   local keep
   keep="$(tail -n "$KEEP_IMAGES" "$HISTORY")"
   docker image ls "$IMAGE" --format '{{.Tag}}' | while read -r tag; do
-    grep -qx "$tag" <<<"$keep" || docker image rm "$IMAGE:$tag" >/dev/null || true
+    grep -qx "$tag" <<<"$keep" || docker image rm "$IMAGE:$tag" >/dev/null 2>&1 || true
   done
   docker image prune -f >/dev/null
   docker builder prune -f --filter until=168h >/dev/null || true
