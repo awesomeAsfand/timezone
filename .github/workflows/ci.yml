@@ -1,9 +1,11 @@
 name: CI
 
-# Pull requests run it here; pushes to main run it inside deploy.yml before deploying.
+# Tests for every pull request and every push to main. Deploys are run by hand on the
+# server (scripts/deploy.sh).
 on:
   pull_request:
-  workflow_call:
+  push:
+    branches: [main]
 
 permissions:
   contents: read

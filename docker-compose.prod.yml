@@ -1,8 +1,8 @@
-# Production on the Droplet, in /srv/timezone. Run through scripts/deploy.sh, which the
-# deploy workflow (.github/workflows/deploy.yml) calls after the tests pass.
+# Production on the Droplet. /srv/timezone is a clone of the GitHub repository; deploy with
+# scripts/deploy.sh, which pulls main, builds the image here and restarts the site.
 #
-# Settings come from /srv/timezone/.env, written by the deploy job from the PRODUCTION_ENV
-# GitHub Secret (see deploy/production.env.example); deploy.sh adds IMAGE_TAG to it.
+# Settings come from /srv/timezone/.env (see deploy/production.env.example), kept only on
+# the server; deploy.sh adds IMAGE_TAG (the git commit) to it.
 name: timezone
 
 x-logging: &logging
@@ -12,7 +12,11 @@ x-logging: &logging
     max-file: "5"
 
 x-app: &app
-  image: ${IMAGE:?set IMAGE in .env}:${IMAGE_TAG:?set IMAGE_TAG (deploy.sh does)}
+  # Built on the server from this checkout, one image per commit (old ones allow rollback).
+  image: timezone-web:${IMAGE_TAG:?set IMAGE_TAG (deploy.sh does)}
+  build:
+    context: .
+    target: production
   env_file: .env
   environment:
     DJANGO_SETTINGS_MODULE: config.settings.production

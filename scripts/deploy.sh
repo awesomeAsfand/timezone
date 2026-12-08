@@ -1,21 +1,23 @@
 #!/usr/bin/env bash
-# Deploy, roll back and inspect production. Runs on the Droplet, in /srv/timezone, as the
-# deploy user. The deploy workflow calls `deploy.sh <tag>` after the tests pass.
+# Deploy, roll back and inspect production. Run it on the Droplet, in /srv/timezone (a clone
+# of the GitHub repository), as the deploy user:
 #
-#   scripts/deploy.sh <tag>     deploy image <tag> (a git commit hash)
-#   scripts/deploy.sh rollback  go back to the image deployed before the current one
-#   scripts/deploy.sh status    the current tag, recent deploys and the containers
+#   scripts/deploy.sh           pull the latest main from GitHub and deploy it
+#   scripts/deploy.sh rollback  go back to the release deployed before the current one
+#   scripts/deploy.sh status    the live release, recent deploys and the containers
 #
-# A deploy: pulls the image, backs up the database, runs migrations, restarts the site and
-# checks /healthz/ through Caddy. If the check fails within 60 seconds, the previous image
-# is put back and the deploy fails. (Migrations are not undone; keep them backwards
-# compatible: add columns and tables first, remove them a release later.)
+# A deploy: git pull, builds the image here (tagged with the commit), backs up the database
+# when backups are on, runs migrations, restarts the site and checks /healthz/ through
+# Caddy. If the check fails within 60 seconds, the previous release is put back and the
+# deploy fails. (Migrations are not undone; keep them backwards compatible: add columns and
+# tables first, remove them a release later.)
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
 COMPOSE=(docker compose -f docker-compose.prod.yml)
 HISTORY=.deploy-history # one tag per line, the live one last
 KEEP_IMAGES=5
+IMAGE=timezone-web
 
 log() { echo "==> $*"; }
 
@@ -37,16 +39,6 @@ set_tag() {
   mv "$tmp" .env
 }
 
-# A new .env from the deploy job replaces the old one; IMAGE_TAG is kept.
-take_new_env() {
-  [ -f .env.new ] || return 0
-  local tag=""
-  [ -f .env ] && tag="$(current_tag)"
-  mv .env.new .env
-  chmod 600 .env
-  [ -z "$tag" ] || set_tag "$tag"
-}
-
 healthy() {
   local domain
   domain="$(setting SITE_DOMAIN)"
@@ -66,30 +58,34 @@ start() {
 }
 
 prune_images() {
-  local image keep
-  image="$(setting IMAGE)"
+  local keep
   keep="$(tail -n "$KEEP_IMAGES" "$HISTORY")"
-  docker image ls "$image" --format '{{.Tag}}' | while read -r tag; do
-    grep -qx "$tag" <<<"$keep" || docker image rm "$image:$tag" >/dev/null || true
+  docker image ls "$IMAGE" --format '{{.Tag}}' | while read -r tag; do
+    grep -qx "$tag" <<<"$keep" || docker image rm "$IMAGE:$tag" >/dev/null || true
   done
   docker image prune -f >/dev/null
+  docker builder prune -f --filter until=168h >/dev/null || true
+}
+
+preflight() {
+  [ -f .env ] || { echo "No .env here; see deploy/production.env.example." >&2; exit 1; }
+  [ -s certs/origin.pem ] && [ -s certs/origin.key ] ||
+    { echo "Put the Cloudflare Origin Certificate in certs/origin.pem and .key." >&2; exit 1; }
 }
 
 deploy() {
-  local tag="$1" previous
-  take_new_env
+  local tag previous
+  preflight
+  tag="$(git rev-parse --short=12 HEAD)"
   previous="$(current_tag)"
-  log "Deploying $tag (live: ${previous:-none})"
+  log "Deploying $tag: $(git log -1 --format=%s) (live: ${previous:-none})"
 
-  IMAGE_TAG="$tag" "${COMPOSE[@]}" pull web
-  IMAGE_TAG="$tag" "${COMPOSE[@]}" build --pull backup
+  IMAGE_TAG="$tag" "${COMPOSE[@]}" build --pull web backup
   IMAGE_TAG="$tag" "${COMPOSE[@]}" up -d --wait db redis
 
   if [ -n "$previous" ] && [ -n "$(setting BACKUP_S3_BUCKET)" ]; then
     log "Backing up the database"
     IMAGE_TAG="$tag" "${COMPOSE[@]}" run --rm backup backup.sh run manual
-  else
-    log "No database backup (first deploy, or BACKUP_S3_BUCKET not set)"
   fi
 
   log "Migrating"
@@ -98,7 +94,7 @@ deploy() {
   set_tag "$tag"
   start
   if healthy; then
-    echo "$tag" >>"$HISTORY"
+    [ "$(tail -n 1 "$HISTORY" 2>/dev/null)" = "$tag" ] || echo "$tag" >>"$HISTORY"
     prune_images
     log "Live: $tag"
   else
@@ -127,7 +123,8 @@ rollback() {
   if healthy; then
     # The bad release leaves the history, so a second rollback goes one further back.
     sed -i '$d' "$HISTORY"
-    log "Live: $target"
+    log "Live: $target (this folder still holds the newer code;"
+    log "the next scripts/deploy.sh deploys the latest main again)"
   else
     log "/healthz/ failed on $target as well; check: ${COMPOSE[*]} logs web"
     exit 1
@@ -135,15 +132,21 @@ rollback() {
 }
 
 status() {
-  echo "Live tag: $(current_tag)"
+  echo "Live release: $(current_tag)"
   echo "Recent deploys (oldest first):"
   tail -n 5 "$HISTORY" 2>/dev/null | sed 's/^/  /'
   "${COMPOSE[@]}" ps
 }
 
 case "${1:-}" in
-  "" | -h | --help) sed -n '2,13p' "$0" ;;
+  "")
+    log "Pulling main from GitHub"
+    git pull --ff-only origin main
+    # Run the script as just pulled, not the copy bash is reading now.
+    exec "$0" --pulled
+    ;;
+  --pulled) deploy ;;
   rollback) rollback ;;
   status) status ;;
-  *) deploy "$1" ;;
+  *) sed -n '2,13p' "$0" ;;
 esac

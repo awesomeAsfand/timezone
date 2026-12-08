@@ -2,15 +2,15 @@
 # Prepare a new Ubuntu LTS Droplet for the site. Run once, as root, over SSH:
 #
 #   scp scripts/provision.sh root@<droplet-ip>:
-#   ssh root@<droplet-ip> 'bash provision.sh "<the deploy key's public line>"'
+#   ssh root@<droplet-ip> bash provision.sh
 #
-# It creates the `deploy` user (your SSH keys from root, plus the GitHub deploy key),
+# It creates the `deploy` user (with your SSH keys from root) and a key it uses to pull the
+# code from GitHub (printed at the end: add it to the repository as a read-only deploy key),
 # installs Docker from Docker's own repository, turns on automatic security updates, adds
 # a 2 GB swap file, sets up /srv/timezone, and then turns off root and password logins.
 # Running it again is safe.
 set -euo pipefail
 
-DEPLOY_KEY="${1:?Give the public line of the deploy key: ssh-ed25519 AAAA... github-deploy}"
 APP=/srv/timezone
 
 [ "$(id -u)" = 0 ] || { echo "Run as root." >&2; exit 1; }
@@ -73,10 +73,7 @@ usermod -aG docker deploy
 echo 'deploy ALL=(ALL) NOPASSWD:ALL' >/etc/sudoers.d/deploy
 chmod 440 /etc/sudoers.d/deploy
 install -d -m 700 -o deploy -g deploy /home/deploy/.ssh
-{
-  cat /root/.ssh/authorized_keys
-  echo "$DEPLOY_KEY"
-} | sort -u >/home/deploy/.ssh/authorized_keys
+cat /root/.ssh/authorized_keys >/home/deploy/.ssh/authorized_keys
 chown deploy:deploy /home/deploy/.ssh/authorized_keys
 chmod 600 /home/deploy/.ssh/authorized_keys
 
@@ -94,5 +91,14 @@ EOF
 sshd -t
 systemctl reload ssh 2>/dev/null || systemctl reload sshd
 
+log "The key the server uses to read the code from GitHub"
+if [ ! -f /home/deploy/.ssh/id_ed25519 ]; then
+  sudo -u deploy ssh-keygen -q -t ed25519 -N "" -C "worldtimetally-server" -f /home/deploy/.ssh/id_ed25519
+fi
+sudo -u deploy sh -c "ssh-keyscan -t ed25519 github.com >> /home/deploy/.ssh/known_hosts 2>/dev/null"
+echo
+echo "Add this line on GitHub: repository Settings, Deploy keys, Add deploy key (read only):"
+cat /home/deploy/.ssh/id_ed25519.pub
+echo
 log "Done. From now on log in as: ssh deploy@<droplet-ip>"
 log "Check that works in a new terminal before closing this one."
