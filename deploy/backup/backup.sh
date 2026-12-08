@@ -22,6 +22,8 @@ export RCLONE_CONFIG_SPACES_ENDPOINT="${BACKUP_S3_ENDPOINT:-}"
 export RCLONE_CONFIG_SPACES_ACCESS_KEY_ID="${BACKUP_S3_ACCESS_KEY:-}"
 export RCLONE_CONFIG_SPACES_SECRET_ACCESS_KEY="${BACKUP_S3_SECRET_KEY:-}"
 export RCLONE_CONFIG_SPACES_ACL=private
+# The bucket exists already; a key limited to one bucket may not be allowed to check.
+export RCLONE_CONFIG_SPACES_NO_CHECK_BUCKET=true
 export RCLONE_CONFIG=/dev/null # no config file: everything is set above
 
 REMOTE="${BACKUP_REMOTE:-spaces:${BACKUP_S3_BUCKET:-}/database}"
