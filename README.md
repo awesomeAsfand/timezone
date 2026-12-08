@@ -4,7 +4,7 @@ World clock, time zone converter and meeting planner, built with Django, Postgre
 and Docker. The full brief is in [BRIEF.md](BRIEF.md); choices and their reasons are in
 [docs/decisions.md](docs/decisions.md).
 
-Status: **Phases 1–5 done, plus the hour grid redesign (1a). Phase 6 (production) built; first deploy in progress.** The site will live at <https://www.worldtimetally.com>. Sections marked *(coming)* are filled in by later phases.
+Status: **Live at <https://www.worldtimetally.com> since 9 December 2026, wave 1 (147 pages) released.** Next: Phase 7 launch checks (Search Console, Bing, monitoring). Sections marked *(coming)* are filled in by later phases.
 
 ## What you need
 

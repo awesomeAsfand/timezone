@@ -579,3 +579,18 @@ deploys automatically").
   `scripts/deploy.sh` after they pass. No image registry is used.
 - Rehearsed locally (a local repository standing in for GitHub): first deploy, a second
   deploy through `git pull`, rollback.
+
+## Launch (9 December 2026)
+
+- **Live at https://www.worldtimetally.com**, deployed from the server with
+  `scripts/deploy.sh`. Data imported with `import_data`; wave 1 released: 147 pages, the
+  approved `data/wave1.csv` less `/meeting-planner/` (now a redirect to `/`). The sitemap
+  index (147 URLs) was submitted to Google Search Console the same day.
+- Checked from outside after release: wave-1 pages answer 200, unpublished pages 404, the
+  bare domain redirects to `www`, robots.txt and security headers are served, and
+  Bingbot, OAI-SearchBot, GPTBot, ClaudeBot and PerplexityBot get 200 through Cloudflare.
+- **Admin two-factor login turned off** (Asfand, 9 December 2026): `ADMIN_REQUIRE_2FA=false`
+  in the server's `.env`; the admin asks for username and password only. The brief asked
+  for two factors. The admin stays at its hidden address (`DJANGO_ADMIN_URL`), which with a
+  long unique password is now its main protection. Deleting that line and running
+  `scripts/deploy.sh` turns the code back on; the authenticator already set up still works.
