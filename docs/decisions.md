@@ -557,3 +557,25 @@ Changed from the design, on purpose:
   use; the database is mostly rebuildable (GeoNames, the tables in `data/`, waves released
   again in the same order), but publishing dates, admin users and their authenticators would
   be lost with the Droplet. Filling in the four `BACKUP_S3_` settings turns backups on.
+
+## Deploying from the server (9 December 2026)
+
+Asfand asked for the way his last project worked: push to GitHub, then pull and deploy
+from the server. This replaces the GitHub Actions deploy above (the brief's "push to main
+deploys automatically").
+
+- **`/srv/timezone` is a git clone** of the repository, read with a read-only GitHub deploy
+  key that belongs to the server. `scripts/deploy.sh` runs `git pull`, builds the image on
+  the server (`worldtimetally-web:<commit>`), migrates, restarts and checks `/healthz/`,
+  putting the previous release back if the check fails. Rollback and status work as before;
+  images of the last 5 deploys stay on the server. Starting containers never builds, so a
+  missing old image fails loudly instead of being rebuilt from newer code.
+- **No production secrets in GitHub.** `.env` and the Cloudflare certificate live only on
+  the server (git and Docker ignore them). The GitHub secrets and variables made for the
+  deploy workflow, and the DigitalOcean token's use there, are no longer needed; SSH no
+  longer needs opening to GitHub's runners, so the firewall stays as set up: SSH from
+  Asfand's IP only.
+- **GitHub still runs the tests** (`ci.yml`) on every pull request and push to `main`; run
+  `scripts/deploy.sh` after they pass. No image registry is used.
+- Rehearsed locally (a local repository standing in for GitHub): first deploy, a second
+  deploy through `git pull`, rollback.

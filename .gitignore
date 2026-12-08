@@ -20,3 +20,10 @@ static/css/site.css
 .DS_Store
 Thumbs.db
 .shots/
+
+# Production files on the server
+certs/
+restore/
+.deploy-history
+.env.*
+!.env.example

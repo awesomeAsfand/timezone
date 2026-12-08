@@ -16,3 +16,8 @@ docs
 !docs/data-log.md
 .shots
 deploy
+certs
+restore
+.deploy-history
+.env.*
+!.env.example
