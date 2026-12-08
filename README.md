@@ -4,7 +4,7 @@ World clock, time zone converter and meeting planner, built with Django, Postgre
 and Docker. The full brief is in [BRIEF.md](BRIEF.md); choices and their reasons are in
 [docs/decisions.md](docs/decisions.md).
 
-Status: **Phases 1–5 done, plus the hour grid redesign (1a). Phase 6 (production) built and rehearsed locally; waiting for the server setup checklist before the first deploy.** The site will live at <https://www.worldtimetally.com>. Sections marked *(coming)* are filled in by later phases.
+Status: **Phases 1–5 done, plus the hour grid redesign (1a). Phase 6 (production) built; first deploy in progress.** The site will live at <https://www.worldtimetally.com>. Sections marked *(coming)* are filled in by later phases.
 
 ## What you need
 
@@ -75,8 +75,7 @@ monitoring all use it.
 
 ## Continuous integration
 
-`.github/workflows/ci.yml` runs on every pull request, and before every deploy from `main`
-(`deploy.yml` calls it): lint, migration check, tests against PostgreSQL, Django's production
+`.github/workflows/ci.yml` runs on every pull request and every push to `main`: lint, migration check, tests against PostgreSQL, Django's production
 deploy checks, a vulnerability audit, the browser tests, a production image build, and checks of the
 production files (Caddy config, Compose file, backup image, shellcheck). Dependabot
 (`.github/dependabot.yml`) proposes weekly updates, including `tzdata` (time zone rules).
@@ -241,112 +240,117 @@ The site runs on one DigitalOcean Droplet as five containers (`docker-compose.pr
 | Service | What it does |
 | --- | --- |
 | `caddy` | Ports 80 and 443. HTTPS with the Cloudflare Origin Certificate, the bare domain redirected to `www`, the visitor's IP from Cloudflare, access logs (30 days) |
-| `web` | Django under Gunicorn, the image built by GitHub Actions |
+| `web` | Django under Gunicorn, built on the server from the code |
 | `db` | PostgreSQL 18, data in the `pgdata` volume, not reachable from outside |
 | `redis` | The cache (128 MB, nothing saved to disk) |
 | `backup` | The nightly database backup to DigitalOcean Spaces (off until a bucket is set) |
 
-Visitors reach it only through Cloudflare: the Droplet's firewall accepts ports 80 and 443
-from Cloudflare's addresses only, and SSH (22) from your own IP. Files on the Droplet live in
-`/srv/timezone`; log in as `ssh deploy@<droplet-ip>`.
+`/srv/timezone` on the Droplet is a clone of this repository. **You deploy from the server**:
+push to `main` on GitHub, log in with `ssh deploy@143.198.111.149`, and run
+`scripts/deploy.sh`. GitHub only keeps the code and runs the tests (`ci.yml`); it holds no
+production secrets. The settings (`.env`) and the Cloudflare certificate (`certs/`) exist
+only on the server and are never committed.
+
+Visitors reach the site only through Cloudflare: the Droplet's firewall accepts ports 80 and
+443 from Cloudflare's addresses only, and SSH (22) from your own IP.
 
 | File | Purpose |
 | --- | --- |
 | `docker-compose.prod.yml` | The production containers |
 | `deploy/Caddyfile`, `deploy/cloudflare-ips.caddy` | Caddy's settings, and the Cloudflare ranges it trusts |
 | `deploy/backup/` | The backup image and `backup.sh` |
-| `deploy/production.env.example` | Every production setting: fill in and paste into the `PRODUCTION_ENV` secret |
-| `.github/workflows/deploy.yml` | Tests, image, deploy |
+| `deploy/production.env.example` | Every production setting, for `/srv/timezone/.env` |
 | `scripts/provision.sh` | Prepares a new Droplet (run once, as root) |
-| `scripts/deploy.sh` | Deploy, roll back, status (on the Droplet) |
-| `scripts/restore.sh` | Restore a backup, on the Droplet or locally |
-| `scripts/manage.sh` | Run a Django command on the Droplet |
+| `scripts/deploy.sh` | Deploy, roll back, status (on the server) |
+| `scripts/restore.sh` | Restore a backup, on the server or locally |
+| `scripts/manage.sh` | Run a Django command on the server |
 | `scripts/crawler-report.sh` | Count search and AI crawler visits from Caddy's logs |
 | `scripts/cloudflare_ips.py` | Refresh Cloudflare's address list in Caddy and the firewall |
 
 ### First-time setup
 
-Do these once, in order. Values in angle brackets are yours.
+Done once, in order. Steps 1 to 4 are done for www.worldtimetally.com (December 2026).
 
-**1. Cloudflare (dashboard for worldtimetally.com)**
+**1. Cloudflare** (dashboard for worldtimetally.com)
 
 1. SSL/TLS, Overview: encryption mode **Full (strict)**.
-2. SSL/TLS, Edge Certificates: turn on **Always Use HTTPS**. Leave HSTS off there (Django sends
-   it).
+2. SSL/TLS, Edge Certificates: **Always Use HTTPS** on. Leave HSTS off there (Django sends it).
 3. SSL/TLS, Origin Server: **Create Certificate**, RSA, hostnames `worldtimetally.com` and
    `*.worldtimetally.com`, 15 years. Keep the certificate and the private key (the key is
-   shown only once): they go into the `ORIGIN_CERT` and `ORIGIN_KEY` secrets.
+   shown only once).
 4. DNS, Records: an **A** record for `worldtimetally.com` and one for `www`, both to the
    Droplet's IP, **Proxied** (orange cloud).
-5. Speed and Caching: leave **Rocket Loader** off. Do not add a rule that caches HTML.
-6. Security, Bots: check that nothing challenges or blocks verified bots (Googlebot,
-   Bingbot). Under AI crawlers, do not set the Training category to Block: it also catches
-   Googlebot and Bingbot. AI training crawlers are allowed on this site (Phase 0); if that
-   changes, use Cloudflare's "Disallow AI Training" robots option instead, and set
-   `ROBOTS_ALLOW_AI_TRAINING=false`.
+5. Leave **Rocket Loader** off, add no rule that caches HTML, leave **Bot Fight Mode** off,
+   never set the AI crawler "Training" category to Block (it also catches Googlebot and
+   Bingbot), and leave Cloudflare's managed robots.txt off (the site makes its own).
 
-**2. DigitalOcean**
+**2. DigitalOcean Droplet**: Ubuntu LTS, 2 GB / 1 CPU, your SSH key, Monitoring ticked.
 
-1. Create a Droplet: Ubuntu 26.04 LTS (or 24.04 LTS), Basic, Regular, **2 GB / 1 CPU**, a
-   region near most visitors (London or Frankfurt for Europe, South Asia and the Gulf), your
-   SSH key, and tick **Monitoring** (memory and disk graphs and alerts).
-2. (Optional, backups are off for now.) A Spaces bucket and an access key limited to
-   it, with read, write and delete; see "Back up and restore".
-3. Networking, Firewalls: create a firewall for the Droplet with inbound rules
-   - SSH, TCP 22: your own IP only;
-   - HTTP, TCP 80 and HTTPS, TCP 443: Cloudflare's ranges. Easiest: create the firewall
-     with any source for 80 and 443, then run
-     `docker compose run --rm --no-deps -e DIGITALOCEAN_TOKEN web python scripts/cloudflare_ips.py --firewall <firewall-id>`
-     locally, which replaces those two rules with Cloudflare's current ranges.
-
-   Keep the default outbound rules (all allowed). Note the firewall's ID (in its address).
-4. API, Tokens: a token with **firewall read and update** only (custom scopes), for the
-   deploy job, which opens SSH to its own runner for the length of a deploy and closes it
-   again.
-5. Monitoring, Uptime: a check on `https://www.worldtimetally.com/healthz/` with email
-   alerts; and Droplet alerts for memory above 90% and disk above 80%.
-
-**3. A deploy key** (on your computer, Git Bash):
+**3. Firewall** (Networking, Firewalls): SSH (22) from your IP only; HTTP and HTTPS from
+Cloudflare's ranges, set with a token that has firewall read and update:
 
 ```sh
-ssh-keygen -t ed25519 -N "" -C github-deploy -f deploy_key
+docker compose run --rm --no-deps -e DIGITALOCEAN_TOKEN web python scripts/cloudflare_ips.py --firewall <firewall-id>
 ```
 
-`deploy_key.pub` goes to the Droplet (next step); the contents of `deploy_key` become the
-`SSH_PRIVATE_KEY` secret. Delete both files afterwards.
+If your home IP changes, edit the SSH rule's source in the dashboard. If you are locked out,
+the Droplet's Recovery Console still works.
 
-**4. Prepare the Droplet** (from the project folder):
+**4. Prepare the Droplet** (Git Bash, from this folder):
 
 ```sh
 scp scripts/provision.sh root@<droplet-ip>:
-ssh root@<droplet-ip> "bash provision.sh '$(cat deploy_key.pub)'"
-ssh deploy@<droplet-ip> docker version     # in a new terminal: must work before you go on
-ssh-keyscan -t ed25519 <droplet-ip>        # the output is the SSH_KNOWN_HOSTS secret
+ssh root@<droplet-ip> bash provision.sh
 ```
 
-After this, root cannot log in over SSH and passwords are off; use `deploy` (it has sudo).
+It installs Docker, turns on automatic security updates, adds swap, creates the `deploy`
+user (your SSH keys) and `/srv/timezone`, and turns off root and password logins.
 
-**5. GitHub** (repository Settings, Secrets and variables, Actions). Secrets:
+**5. Let the server read the code from GitHub.** On the server (`ssh deploy@<droplet-ip>`):
 
-| Secret | Value |
-| --- | --- |
-| `PRODUCTION_ENV` | `deploy/production.env.example`, filled in |
-| `SSH_PRIVATE_KEY` | the private deploy key |
-| `SSH_KNOWN_HOSTS` | the `ssh-keyscan` line |
-| `DROPLET_IP` | the Droplet's IP |
-| `DIGITALOCEAN_TOKEN` | the firewall token |
-| `ORIGIN_CERT`, `ORIGIN_KEY` | the Cloudflare Origin Certificate and its key |
+```sh
+[ -f ~/.ssh/id_ed25519 ] || ssh-keygen -t ed25519 -N "" -C worldtimetally-server -f ~/.ssh/id_ed25519
+ssh-keyscan -t ed25519 github.com >> ~/.ssh/known_hosts
+cat ~/.ssh/id_ed25519.pub
+```
 
-Variables: `FIREWALL_ID` (the firewall's ID), `SITE_DOMAIN` = `www.worldtimetally.com`, and
-last, `DEPLOY_ENABLED` = `true`. Until that one is set, pushes to `main` run the tests and
-build the image but do not deploy. Optionally add an environment called `production` with
-yourself as a required reviewer, so each deploy waits for your click.
-
-**6. First deploy.** Run the Deploy workflow (Actions, Deploy, Run workflow) or push to
-`main`. Then, on the Droplet, load the data and create your admin login:
+On GitHub: the repository's **Settings**, **Deploy keys**, **Add deploy key**: title
+`worldtimetally-server`, paste the line, leave **Allow write access** off. Then, on the server:
 
 ```sh
 cd /srv/timezone
+git init -b main
+git remote add origin git@github.com:awesomeAsfand/timezone.git
+git pull origin main
+```
+
+**6. Settings and certificate on the server** (your computer, Git Bash):
+
+```sh
+scp ~/worldtimetally-keys/production.env deploy@<droplet-ip>:/srv/timezone/.env
+```
+
+`production.env` is `deploy/production.env.example` filled in, with random values from
+`openssl rand -hex 32`. Then, on the server, put the Cloudflare Origin Certificate and its
+key in place (paste each, then press Ctrl+D on an empty line):
+
+```sh
+cd /srv/timezone
+cat > certs/origin.pem   # paste the certificate, -----BEGIN... to -----END...-----
+cat > certs/origin.key   # paste the private key
+chmod 600 .env certs/*
+```
+
+**7. First deploy**, on the server:
+
+```sh
+cd /srv/timezone
+scripts/deploy.sh
+```
+
+The first build takes a few minutes. Then load the data and create your admin login:
+
+```sh
 scripts/manage.sh import_data            # GeoNames and the data tables, a few minutes
 scripts/manage.sh release_wave --dry-run # check the list, then:
 scripts/manage.sh release_wave           # publishes wave 1 and pings IndexNow
@@ -358,23 +362,30 @@ Log the wave in [docs/indexing-log.md](docs/indexing-log.md). The admin is at
 `https://www.worldtimetally.com/<DJANGO_ADMIN_URL>`; it asks for the password, then the
 6-digit code. A lost phone: `scripts/manage.sh add_totp <username> --replace`.
 
+**8. Monitoring** (DigitalOcean): an Uptime check on
+`https://www.worldtimetally.com/healthz/` with email alerts, and Droplet alerts for memory
+above 90% and disk above 80%.
+
 ### Deploy
 
-Merge or push to `main`. `.github/workflows/deploy.yml` then:
+1. Merge or push your change to `main` on GitHub. The tests run there (Actions, CI); wait
+   for them to pass.
+2. On the server:
 
-1. runs the whole CI (lint, tests, browser tests, production checks);
-2. builds the image and pushes it to GitHub Container Registry as
-   `ghcr.io/awesomeasfand/timezone:<commit>` (the newest 15 are kept);
-3. lets its runner's IP through the firewall to SSH, copies the Compose file, Caddy's
-   settings, the scripts, `.env` (from `PRODUCTION_ENV`) and the certificate to
-   `/srv/timezone`, and runs `scripts/deploy.sh <commit>` there, which pulls the image,
-   **backs up the database** (when backups are on), migrates, restarts, and waits up to 60 seconds for
-   `/healthz/` to answer 200. If it does not, the previous image is put back and the job
-   fails. The firewall is closed again in every case;
-4. checks `https://www.worldtimetally.com/healthz/` through Cloudflare.
+```sh
+ssh deploy@143.198.111.149
+cd /srv/timezone
+scripts/deploy.sh
+```
 
-Production settings live in the `PRODUCTION_ENV` secret: edit it there and run the Deploy
-workflow; changes made to `/srv/timezone/.env` by hand are overwritten by the next deploy.
+`deploy.sh` pulls `main`, builds the image on the server (tagged with the commit), backs up
+the database when backups are on, migrates, restarts, and waits up to 60 seconds for
+`/healthz/` to answer 200. If it does not, the previous release is put back and the script
+says so.
+
+**Changing a setting**: edit `/srv/timezone/.env` on the server, then run
+`scripts/deploy.sh` (it restarts the site with the new value). Keep a copy of `.env` in your
+password manager. Never change `POSTGRES_PASSWORD`: the database was created with it.
 
 Migrations are not undone by a rollback, so keep each one safe for the code before it: add
 a column or table in one release, start using it, and remove old ones a release later.
@@ -383,17 +394,16 @@ After a change to a table in `data/` is deployed, load it: `scripts/manage.sh lo
 
 ### Roll back
 
-On the Droplet:
+On the server:
 
 ```sh
-cd /srv/timezone
-scripts/deploy.sh rollback   # back to the image deployed before the current one
-scripts/deploy.sh status     # the live tag, the last deploys, the containers
+scripts/deploy.sh rollback   # back to the release deployed before the current one
+scripts/deploy.sh status     # the live release, the last deploys, the containers
 ```
 
-Running `rollback` again goes one more release back. A specific earlier release:
-`scripts/deploy.sh <commit>` (images of the last 5 deploys stay on the Droplet; older ones
-are pulled from the registry, so log in first, see "Useful commands").
+Running `rollback` again goes one more release back (images of the last 5 deploys are kept
+on the server). The next `scripts/deploy.sh` deploys the latest `main` again, so fix or
+revert the bad change on GitHub first.
 
 ### Back up and restore
 
@@ -403,42 +413,34 @@ database to `/srv/timezone/restore/` before replacing it. Most data can be rebui
 (`import_data`, then the same number of `release_wave` runs); what would be lost is the
 publishing dates and the admin login. To turn backups on: create a Spaces bucket in the
 Droplet's region (private, no CDN) and a Spaces access key limited to it with read, write
-and delete, fill in the four `BACKUP_S3_` values in `PRODUCTION_ENV`, and deploy.
+and delete, fill in the four `BACKUP_S3_` values in `.env`, and run `scripts/deploy.sh`.
 
-When they are on, **backups** run every night at 02:30 UTC: a full `pg_dump` to Spaces, in `database/daily/`
-(14 kept) and, on Sundays, `database/weekly/` (8 kept). Every deploy and every restore first
-saves one in `database/manual/` (10 kept). If `BACKUP_PING_URL` is set (a free
-healthchecks.io check, for example), each good night pings it, and you get an email when a
-night is missed. DigitalOcean's own weekly Droplet backups (20% of the Droplet price) are an
-optional extra: they save the whole server, not just the database.
+When they are on, **backups** run every night at 02:30 UTC: a full `pg_dump` to Spaces, in
+`database/daily/` (14 kept) and, on Sundays, `database/weekly/` (8 kept). Every deploy and
+every restore first saves one in `database/manual/` (10 kept). If `BACKUP_PING_URL` is set
+(a free healthchecks.io check, for example), each good night pings it, and you get an email
+when a night is missed.
 
 ```sh
-cd /srv/timezone
 docker compose -f docker-compose.prod.yml exec backup backup.sh list           # all backups
 docker compose -f docker-compose.prod.yml exec backup backup.sh run manual     # one now
 ```
 
-**Restore on the Droplet** (the site is down for the minute it takes):
+**Restore on the server** (the site is down for the minute it takes):
 
 ```sh
-scripts/restore.sh production latest
-scripts/restore.sh production daily/timezone-2026-12-08T023000Z.dump
+scripts/restore.sh production restore/<file>.dump    # a file on the server
+scripts/restore.sh production latest                 # the newest in Spaces, when on
 ```
 
 It saves the current database first, stops the site, replaces the database, empties the
 cache, migrates and starts the site again.
 
-**Restore into the local setup**, to look at production data or to test a backup: download
-a `.dump` file from the Spaces bucket in DigitalOcean's dashboard (or copy one from the
-Droplet: `scripts/restore.sh` keeps what it fetched in `/srv/timezone/restore/`), then
+**Restore into the local setup**, to look at production data: copy a dump from the server
+(`scp deploy@<droplet-ip>:/srv/timezone/restore/<file>.dump .`) or from Spaces, then
+`scripts/restore.sh local <file>.dump` in Git Bash. This replaces your local database.
 
-```sh
-scripts/restore.sh local path/to/timezone-....dump
-```
-
-This replaces your local database. Run it from Git Bash on Windows.
-
-### Useful commands (on the Droplet, in /srv/timezone)
+### Useful commands (on the server, in /srv/timezone)
 
 ```sh
 docker compose -f docker-compose.prod.yml ps                 # containers and their health
@@ -448,15 +450,12 @@ scripts/crawler-report.sh                                    # crawler visits, l
 docker compose -f docker-compose.prod.yml exec db psql -U timezone   # database shell
 ```
 
-To pull an older image by hand, log in to the registry with a GitHub token that can read
-packages: `docker login ghcr.io -u <github-user>`.
-
 **Cloudflare's IP ranges** change rarely. Every few months, run locally
 `docker compose run --rm --no-deps -e DIGITALOCEAN_TOKEN web python scripts/cloudflare_ips.py --caddy --firewall <firewall-id>`,
-then commit `deploy/cloudflare-ips.caddy` if it changed (the next deploy carries it).
+then commit `deploy/cloudflare-ips.caddy` if it changed and deploy.
 
 **Security in place**: HTTPS only (HSTS one year, preload off), secure cookies, a Content
 Security Policy with no inline scripts, `X-Frame-Options: DENY` except the widget, the admin
 at a secret address and behind a second factor, the search API rate-limited per visitor IP,
-the database and Redis unreachable from outside, SSH keys only, automatic Ubuntu security
-updates, Dependabot and `pip-audit` for dependencies.
+the database and Redis unreachable from outside, SSH keys only and only from your IP,
+automatic Ubuntu security updates, Dependabot and `pip-audit` for dependencies.
