@@ -16,7 +16,10 @@ x-app: &app
   env_file: .env
   environment:
     DJANGO_SETTINGS_MODULE: config.settings.production
-    DATABASE_URL: postgres://timezone:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@db:5432/timezone
+    # The password travels separately: PostgreSQL's client (Django's driver, pg_dump) reads
+    # PGPASSWORD, so no address in this file carries one.
+    DATABASE_URL: postgres://timezone@db:5432/timezone
+    PGPASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
     REDIS_URL: redis://redis:6379/0
     # Part of every page cache key, so a deploy never serves pages cached by the last one.
     RELEASE: ${IMAGE_TAG}
@@ -97,7 +100,8 @@ services:
     image: timezone-backup:local
     env_file: .env
     environment:
-      DATABASE_URL: postgres://timezone:${POSTGRES_PASSWORD}@db:5432/timezone
+      DATABASE_URL: postgres://timezone@db:5432/timezone
+      PGPASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
     depends_on:
       db:
         condition: service_healthy
