@@ -21,17 +21,20 @@ import sys
 import urllib.request
 from pathlib import Path
 
-LISTS = ["https://www.cloudflare.com/ips-v4", "https://www.cloudflare.com/ips-v6"]
+# Cloudflare's public API for its ranges (the same list as cloudflare.com/ips; that page
+# refuses scripts).
+RANGES_API = "https://api.cloudflare.com/client/v4/ips"
+USER_AGENT = "worldtimetally-ops/1.0"
 CADDY_FILE = Path(__file__).resolve().parent.parent / "deploy" / "cloudflare-ips.caddy"
 API = "https://api.digitalocean.com/v2/firewalls/"
 WEB_PORTS = {"80", "443"}
 
 
 def cloudflare_ranges() -> list[str]:
-    ranges = []
-    for url in LISTS:
-        with urllib.request.urlopen(url, timeout=20) as response:
-            ranges += [line.strip() for line in response.read().decode().split() if line]
+    request = urllib.request.Request(RANGES_API, headers={"User-Agent": USER_AGENT})
+    with urllib.request.urlopen(request, timeout=20) as response:
+        result = json.loads(response.read())["result"]
+    ranges = result["ipv4_cidrs"] + result["ipv6_cidrs"]
     if len(ranges) < 10:
         sys.exit(f"Only {len(ranges)} ranges came back from Cloudflare; not changing anything.")
     return ranges
@@ -54,7 +57,11 @@ def call(method: str, url: str, token: str, body=None) -> dict:
         url,
         method=method,
         data=json.dumps(body).encode() if body is not None else None,
-        headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"},
+        headers={
+            "Authorization": f"Bearer {token}",
+            "Content-Type": "application/json",
+            "User-Agent": USER_AGENT,
+        },
     )
     with urllib.request.urlopen(request, timeout=30) as response:
         return json.loads(response.read() or b"{}")
