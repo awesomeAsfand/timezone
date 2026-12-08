@@ -43,7 +43,7 @@ healthy() {
   local domain
   domain="$(setting SITE_DOMAIN)"
   for _ in $(seq 1 30); do
-    if curl -fsS -o /dev/null -m 5 -k --resolve "$domain:443:127.0.0.1" \
+    if curl -fs -o /dev/null -m 5 -k --resolve "$domain:443:127.0.0.1" \
       "https://$domain/healthz/"; then
       return 0
     fi
@@ -52,9 +52,11 @@ healthy() {
   return 1
 }
 
-# Problems show in the health check that follows, which decides what happens next.
+# Problems show in the health check that follows, which decides what happens next. Never
+# builds: a missing image must fail, not be rebuilt from whatever code is checked out.
 start() {
-  "${COMPOSE[@]}" up -d --remove-orphans || log "docker compose up reported a problem"
+  "${COMPOSE[@]}" up -d --no-build --remove-orphans ||
+    log "docker compose up reported a problem"
 }
 
 prune_images() {
