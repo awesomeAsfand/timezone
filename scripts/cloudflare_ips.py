@@ -18,6 +18,7 @@ import datetime
 import json
 import os
 import sys
+import urllib.error
 import urllib.request
 from pathlib import Path
 
@@ -63,28 +64,30 @@ def call(method: str, url: str, token: str, body=None) -> dict:
             "User-Agent": USER_AGENT,
         },
     )
-    with urllib.request.urlopen(request, timeout=30) as response:
-        return json.loads(response.read() or b"{}")
+    try:
+        with urllib.request.urlopen(request, timeout=30) as response:
+            return json.loads(response.read() or b"{}")
+    except urllib.error.HTTPError as exc:
+        reason = exc.read().decode(errors="replace")
+        sys.exit(f"DigitalOcean refused {method} {url}: {exc.code} {reason}")
 
 
 def update_firewall(firewall_id: str, ranges: list[str]) -> None:
+    """Replace the port 80 and 443 rules, using only the add-rules and remove-rules calls
+    (a token with firewall read and update is enough; the deploy job uses the same)."""
     token = os.environ.get("DIGITALOCEAN_TOKEN")
     if not token:
         sys.exit("Set DIGITALOCEAN_TOKEN.")
-    firewall = call("GET", API + firewall_id, token)["firewall"]
-    inbound = [r for r in firewall["inbound_rules"] if r["ports"] not in WEB_PORTS]
-    inbound += [
+    url = API + firewall_id
+    firewall = call("GET", url, token)["firewall"]
+    old = [r for r in firewall["inbound_rules"] if r["ports"] in WEB_PORTS]
+    new = [
         {"protocol": "tcp", "ports": port, "sources": {"addresses": ranges}}
         for port in sorted(WEB_PORTS)
     ]
-    body = {
-        "name": firewall["name"],
-        "inbound_rules": inbound,
-        "outbound_rules": firewall["outbound_rules"],
-        "droplet_ids": firewall["droplet_ids"],
-        "tags": firewall["tags"],
-    }
-    call("PUT", API + firewall_id, token, body)
+    if old:
+        call("DELETE", url + "/rules", token, {"inbound_rules": old})
+    call("POST", url + "/rules", token, {"inbound_rules": new})
     print(f"Firewall {firewall['name']}: ports 80 and 443 now accept {len(ranges)} ranges")
 
 
