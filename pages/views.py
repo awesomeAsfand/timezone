@@ -13,11 +13,13 @@ from django.views.decorators.http import require_GET
 from places.models import City, WeekendRule
 from places.search import cached_search
 from zones import timemath
+from zones.models import ZoneAbbreviation
 
 from . import facts
 from .cache import cached_html
 from .models import Page
 from .planner import planner_context
+from .publishing import Clocks
 from .registry import STATIC_PAGES
 from .seo import Seo, absolute
 
@@ -105,6 +107,8 @@ def city_page(request, slug):
             .select_related("city", "city_b")
             .order_by("priority")[:10]
         )
+        same_time = _same_time_cities(city, t)
+        converters = _zone_pairs_for(city)
         seo = Seo(
             f.title,
             f.description,
@@ -120,12 +124,46 @@ def city_page(request, slug):
             "f": f,
             "page": page,
             "pairs": pairs,
+            "same_time": same_time,
+            "converters": converters,
             "clock": {"tz": city.timezone, **_clock_data(city.timezone, t)},
             "fmt_date": facts.fmt_date,
         }
         return "pages/city.html", context, facts.expires_at(zones, t, city.timezone)
 
     return _serve(request, page, preview, build)
+
+
+CITY_LINKS = 6  # at most, of each kind below
+
+
+def _same_time_cities(city: City, t: datetime) -> list[Page]:
+    """Other live city pages whose zone keeps the same time as this city's over the next
+    12 months, whatever its name: /time/toronto/ -> /time/new-york/."""
+    clocks = Clocks(t)
+    others = _live(kind=Page.CITY).exclude(city=city).select_related("city").order_by("priority")
+    return [p for p in others if clocks.keeps_same_time(city.timezone, p.city.timezone)][
+        :CITY_LINKS
+    ]
+
+
+def _zone_pairs_for(city: City) -> list[Page]:
+    """Live zone-pair pages for an abbreviation whose main meaning is the city's zone:
+    /time/new-york/ -> /est-to-ist/. Not the abbreviation the city shows now: Manila's "PST"
+    is Philippine time, not the Pacific time of /pst-to-ist/, and London is BST in summer."""
+    slugs = list(
+        ZoneAbbreviation.objects.filter(is_primary=True, zone=city.timezone).values_list(
+            "slug", flat=True
+        )
+    )
+    if not slugs:
+        return []
+    return list(
+        _live(kind=Page.ZONE_PAIR)
+        .filter(Q(zone_pair__from_slug__in=slugs) | Q(zone_pair__to_slug__in=slugs))
+        .select_related("zone_pair")
+        .order_by("priority")[:CITY_LINKS]
+    )
 
 
 def _clock_data(tz: str, t: datetime) -> dict:

@@ -680,3 +680,19 @@ before it was built.
   WhiteNoise's default cache time for these files (60 seconds) is kept: a longer one would
   need `WHITENOISE_MAX_AGE`, which changes every file that is not renamed by version. The
   Content Security Policy already allows images from the site itself.
+
+### Fix 8: more links from city pages
+
+- **Two new lists in each city page's "Compare" section**, at most 6 links each, live pages
+  only, in priority order. /time/abu-dhabi/ and /time/seattle/ linked to only 7 indexable
+  pages, no city page linked to a zone pair, and since fix 2 /time/toronto/,
+  /time/hong-kong/ and /time/lahore/ had no pair links.
+- **Cities with the same time** uses the clock comparison of fix 1 (`Clocks`), not zone
+  names: /time/toronto/ links to /time/new-york/, /time/hong-kong/ to /time/singapore/.
+- **Time zone converters: abbreviations whose main meaning (`ZoneAbbreviation.is_primary`)
+  has the city's zone.** Not the abbreviation the city shows now: Manila's is "PST"
+  (Philippine Standard Time) and Shanghai's "CST" (China Standard Time), which would link
+  them to /pst-to-ist/ and /cst-to-ist/ (US Pacific and US Central time); and London shows
+  BST in summer, so its GMT links would vanish half the year. Accepted limit: a city whose
+  zone keeps the same time under another name (Toronto, Paris) gets no converter links.
+  Shared meanings (AST, Arabia and Atlantic) are not counted; no AST page is live.

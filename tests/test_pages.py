@@ -422,3 +422,57 @@ def test_every_page_links_the_site_icon(client, url):
     assert '<link rel="icon" href="/favicon.ico" sizes="48x48">' in html
     assert '<link rel="icon" href="/favicon.svg" type="image/svg+xml">' in html
     assert client.get("/no-such-page/").content.decode().count('rel="icon"') == 2
+
+
+# ------------------------------------------- seo.md fix 8: more links from city pages
+
+
+@pytest.mark.parametrize(
+    "url,links",
+    [
+        ("/time/abu-dhabi/", ["/time/dubai/"]),
+        ("/time/toronto/", ["/time/new-york/"]),  # America/Toronto keeps New York's time
+        ("/time/lahore/", ["/time/karachi/", "/time/islamabad/"]),
+        ("/time/hong-kong/", ["/time/singapore/", "/time/manila/", "/time/shanghai/"]),
+    ],
+)
+def test_city_pages_link_cities_with_the_same_time(client, url, links):
+    html = html_of(client, url)
+    assert "Cities with the same time as" in html
+    for path in links:
+        assert f'href="{path}">Time in ' in html, path
+
+
+@pytest.mark.parametrize(
+    "url,links",
+    [
+        ("/time/new-york/", ["/est-to-ist/", "/est-to-pst/", "/cst-to-est/"]),
+        ("/time/mumbai/", ["/pst-to-ist/", "/est-to-ist/"]),
+        ("/time/london/", ["/gmt-to-ist/", "/est-to-gmt/"]),
+        ("/time/karachi/", ["/gmt-to-pkt/", "/gst-to-pkt/"]),
+    ],
+)
+def test_city_pages_link_zone_pairs_of_their_main_abbreviation(client, url, links):
+    html = html_of(client, url)
+    for path in links:
+        assert f'href="{path}"' in html, path
+
+
+def test_zone_pair_links_follow_the_main_meaning_not_the_letters(client):
+    # Manila shows "PST" (Philippine Standard Time) and Shanghai "CST" (China Standard
+    # Time), but /pst-to-ist/ and /cst-to-ist/ are about US Pacific and US Central time.
+    assert 'href="/pst-' not in html_of(client, "/time/manila/")
+    assert 'href="/cst-' not in html_of(client, "/time/shanghai/")
+    assert "Time zone converters" not in html_of(client, "/time/toronto/")  # accepted limit
+
+
+def test_city_page_links_are_live_and_at_most_six_of_each_kind(client):
+    live = set(Page.objects.live().values_list("path", flat=True))
+    for page in Page.objects.live().filter(kind=Page.CITY):
+        html = html_of(client, page.path)
+        main = html.split('id="cmp-h"')[1].split("</section>")[0]
+        cities = re.findall(r'href="(/time/[^"]+)">Time in ', main)
+        zones = re.findall(r'href="(/[a-z]+-to-[a-z]+/)">[A-Z]+ to [A-Z]+</a>', main)
+        assert page.path not in cities
+        assert len(cities) <= 6 and len(zones) <= 6, page.path
+        assert set(cities) | set(zones) <= live, page.path

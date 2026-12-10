@@ -233,7 +233,10 @@ and publish date; `Page.held_reason` says why.
   visitor to the Mumbai page. `HOLD_SAME_ZONE_TWINS=false` switches this rule off.
 
 City pages link to their live pairs from either side, so /time/tokyo/ links to
-/london-to-tokyo/. Staff still preview a held page at its own address.
+/london-to-tokyo/. They also link (at most 6 of each, live pages only) to the cities that keep
+the same time (/time/toronto/ to /time/new-york/) and to the zone pairs of the abbreviations
+whose main meaning is the city's zone (/time/new-york/ to /est-to-ist/). Staff still preview a
+held page at its own address.
 
 ```sh
 docker compose run --rm web python manage.py hold_pages --dry-run   # list what would be held, and what each repeats
