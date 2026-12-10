@@ -218,16 +218,34 @@ pages show as indexed in Search Console**, about two weeks after the last; log e
 `SITE_DOMAIN`, `release_wave` tells IndexNow (Bing and others) about the new pages; generate a
 key once with `python -c "import secrets; print(secrets.token_hex(16))"`.
 
-**Held pages.** A city pair whose cities keep the same clocks and weekends as another
-published pair's (a same-zone twin: /london-to-delhi/ beside /london-to-mumbai/) repeats every
-figure, so it is held: unpublished, 404, and never picked by a wave. The page with the lower
-priority number stays. `HOLD_SAME_ZONE_TWINS=false` switches this rule off. Held pages keep
-their wave and publish date; `Page.held_reason` says why.
+**Held pages.** Pair pages that repeat another published page are held: unpublished and never
+picked by a wave. The page with the lower priority number stays. Held pages keep their wave
+and publish date; `Page.held_reason` says why.
+
+- **Reverse:** the same two places in the other order (/new-york-to-london/ beside
+  /london-to-new-york/). Only one direction of each city pair and zone pair is live; the
+  other answers with a 301 (permanent redirect) to it.
+- **Same-zone twin:** a city pair whose cities keep the same clocks and weekends as another
+  pair's (/london-to-delhi/ beside /london-to-mumbai/, /london-to-toronto/ beside
+  /london-to-new-york/), so every figure repeats. It is 404: a redirect would send a Delhi
+  visitor to the Mumbai page. `HOLD_SAME_ZONE_TWINS=false` switches this rule off.
+
+City pages link to their live pairs from either side, so /time/tokyo/ links to
+/london-to-tokyo/. Staff still preview a held page at its own address.
 
 ```sh
 docker compose run --rm web python manage.py hold_pages --dry-run   # list what would be held, and what each repeats
 docker compose run --rm web python manage.py hold_pages             # hold them (running it again changes nothing)
 ```
+
+To bring the production site in line after deploying this (December 2026: 58 of wave 1's
+147 pages held, 89 left): run `scripts/manage.sh hold_pages --dry-run` and check it lists 58
+pages (27 city pairs "reverse", 16 city pairs "same-zone twin", 15 zone pairs "reverse"),
+then `scripts/manage.sh hold_pages`. Check that /sitemaps/city-pairs-1.xml lists 27 URLs and
+/sitemaps/zone-pairs-1.xml 15, /new-york-to-london/ answers 301 to /london-to-new-york/,
+/london-to-delhi/ and /london-to-toronto/ answer 404, /london-to-mumbai/ answers 200 and
+/time/tokyo/ links to /london-to-tokyo/. Log it in docs/indexing-log.md. No need to resubmit
+the sitemap: Google reads it again on its own.
 
 | Address | What it is |
 | --- | --- |

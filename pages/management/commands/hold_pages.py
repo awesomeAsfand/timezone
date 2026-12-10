@@ -7,9 +7,11 @@ from pages.publishing import apply_holds, published_holds
 
 class Command(BaseCommand):
     help = (
-        "Hold back published pair pages that repeat another published page: same-zone twins "
-        "(every figure matches, only a city name differs). Held pages are unpublished, return "
-        "404 and are never published by a later wave. Running it again changes nothing."
+        "Hold back published pair pages that repeat another published page: the reverse "
+        "direction of a pair, and same-zone twins (every figure matches, only a city name "
+        "differs). Held pages are unpublished and never published by a later wave; a held "
+        "reverse redirects to the direction that stays, a held twin is 404. Running it again "
+        "changes nothing."
     )
 
     def add_arguments(self, parser):

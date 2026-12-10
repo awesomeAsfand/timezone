@@ -5,7 +5,9 @@ sync_pages orders city pages, city pairs and zone pairs into one queue, mixing t
 does (7 pairs, 4 cities, 3 zone pairs at a time), each list in its own rank order.
 
 Pair pages that repeat another page are held (plan_holds, hold_pages) and never published:
-a same-zone twin shows every figure of another pair, with only a city name changed.
+the reverse direction of a pair (its facts from the other side), and a same-zone twin (every
+figure of another pair, with only a city name changed). A held reverse redirects to the
+direction that stays (views.pair_page); a held twin is 404.
 """
 
 import csv
@@ -172,11 +174,24 @@ class Clocks:
 
 
 def _group(page: Page, clocks: Clocks) -> tuple:
-    """Pages with the same group repeat each other; one page per group stays. A city pair's
-    group is its two sides in order (same-zone twins share it); any other page is its own."""
+    """Pages with the same group repeat each other; one page per group stays. A group holds
+    both directions of a pair (/london-to-new-york/ and /new-york-to-london/) and, for city
+    pairs, every same-zone twin of either direction: its two sides, in either order."""
+    if page.kind == Page.ZONE_PAIR:
+        return ("zone", *sorted([page.zone_pair.from_slug, page.zone_pair.to_slug]))
     if page.kind == Page.CITY_PAIR and settings.HOLD_SAME_ZONE_TWINS:
-        return ("twin", clocks.side(page.city), clocks.side(page.city_b))
+        return ("city", *sorted([clocks.side(page.city), clocks.side(page.city_b)]))
+    if page.kind == Page.CITY_PAIR:
+        return ("city", *sorted([page.city_id, page.city_b_id]))
     return ("page", page.pk)
+
+
+def _is_mirror(page: Page, other: Page) -> bool:
+    """Whether page is other's two places in the other order."""
+    if page.kind == Page.ZONE_PAIR:
+        a, b = page.zone_pair, other.zone_pair
+        return (a.from_slug, a.to_slug) == (b.to_slug, b.from_slug)
+    return (page.city_id, page.city_b_id) == (other.city_b_id, other.city_id)
 
 
 def plan_holds(
@@ -184,7 +199,9 @@ def plan_holds(
 ) -> list[Hold]:
     """Which candidate pair pages to hold so that each group of pages that repeat each other
     keeps one page: a live page if the group has one, otherwise the candidate with the lowest
-    priority number. Pages of other kinds are never held. City pairs need city and city_b."""
+    priority number. A held page is the "reverse" of the page that stays if it is the same two
+    places in the other order, otherwise its "same-zone twin". Pages of other kinds are never
+    held. City pairs need city and city_b; zone pairs need zone_pair."""
     clocks = Clocks(now)
     keep: dict[tuple, Page] = {}
     for page in sorted((p for p in live if p.kind in Page.PAIR_KINDS), key=lambda p: p.priority):
@@ -195,7 +212,8 @@ def plan_holds(
     ):
         winner = keep.setdefault(_group(page, clocks), page)
         if winner is not page:
-            holds.append(Hold(page, Page.HELD_TWIN, winner))
+            reason = Page.HELD_REVERSE if _is_mirror(page, winner) else Page.HELD_TWIN
+            holds.append(Hold(page, reason, winner))
     return holds
 
 

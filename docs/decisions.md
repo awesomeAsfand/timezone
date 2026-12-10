@@ -630,3 +630,27 @@ before it was built.
   extra facts planned in fix 3 differ between twins only in sunrise and sunset.
 - To undo: `Page.objects.filter(held_reason="same-zone twin").update(held=False,
   held_reason="", published=True)`, then `bump_pages_version()`, with the setting off.
+
+### Fix 2: one direction of each pair, the other redirects to it
+
+- **Both directions repeated each other:** /london-to-new-york/ and /new-york-to-london/ shared
+  96–99% of their words, so wave 1's 70 city pairs covered only 35 pairs of places, and its
+  30 zone pairs 15.
+- **One page per group, the reverse included.** A group is now both directions of a pair
+  and, for city pairs, every same-zone twin of either direction (the two sides in either
+  order); the page with the lowest priority number stays. A held page is a "reverse" if it
+  is the page that stays with its two places swapped, otherwise a "same-zone twin". Wave 1:
+  58 held (27 city pairs reverse, 16 city pairs twin, 15 zone pairs reverse), 89 indexable
+  (7 static, 40 cities, 27 city pairs, 15 zone pairs). Applied in one pass, the two rules
+  can never leave both directions of a pair held while a page for them should stay.
+- **A 301 (permanent redirect), not noindex.** `pair_page` sends a request for a held
+  direction to the live one. With noindex, every pair page would link to a page Google is
+  told to drop. A held twin's other direction is held too, so it stays 404. Staff still
+  get the preview of the held page itself.
+- **City pages link pairs from either side**, in priority order, at most 10, each named in
+  its own order ("London to Tokyo time"). The live direction usually starts with the
+  higher-ranked city, so without this 13 city pages (/time/tokyo/, /time/sydney/,
+  /time/mumbai/ and others) would have lost every pair link. /time/toronto/,
+  /time/hong-kong/ and /time/lahore/ have no live pair on either side.
+- **No "Swap" button** on pair pages for now: optional in seo.md, left for later.
+- The test databases (unit and e2e) now run `hold_pages` after wave 1, as production does.

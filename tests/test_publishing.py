@@ -43,26 +43,78 @@ def test_wave_1_is_the_approved_list():
     assert not Page.objects.filter(published=True).exclude(wave=1).exists()
 
 
-# Fix 1 (seo.md): the wave-1 city pairs that repeat another wave-1 pair, worked out from
-# data/wave1.csv, data/top_cities.csv, data/weekends.csv and the tz data.
+# seo.md fixes 1 and 2: the wave-1 pair pages that stay, and the city pairs that repeat a page
+# that stays, worked out from data/wave1.csv, data/top_cities.csv, data/weekends.csv and the
+# tz data. Every other wave-1 pair page is the reverse of one that stays.
+WAVE1_KEPT_CITY_PAIRS = {
+    "/london-to-new-york/",
+    "/london-to-dubai/",
+    "/new-york-to-dubai/",
+    "/london-to-los-angeles/",
+    "/new-york-to-los-angeles/",
+    "/london-to-tokyo/",
+    "/new-york-to-tokyo/",
+    "/los-angeles-to-tokyo/",
+    "/london-to-sydney/",
+    "/new-york-to-sydney/",
+    "/los-angeles-to-sydney/",
+    "/london-to-karachi/",
+    "/new-york-to-karachi/",
+    "/dubai-to-karachi/",
+    "/london-to-mumbai/",
+    "/new-york-to-mumbai/",
+    "/dubai-to-delhi/",
+    "/london-to-singapore/",
+    "/london-to-paris/",
+    "/london-to-chicago/",
+    "/new-york-to-chicago/",
+    "/karachi-to-riyadh/",
+    "/delhi-to-riyadh/",
+    "/san-francisco-to-bengaluru/",
+    "/new-york-to-manila/",
+    "/dubai-to-manila/",
+    "/london-to-dhaka/",
+}
+WAVE1_KEPT_ZONE_PAIRS = {
+    "/pst-to-ist/",
+    "/est-to-ist/",
+    "/cst-to-ist/",
+    "/gmt-to-ist/",
+    "/utc-to-ist/",
+    "/est-to-pst/",
+    "/cst-to-est/",
+    "/cst-to-pst/",
+    "/est-to-gmt/",
+    "/pst-to-gmt/",
+    "/est-to-utc/",
+    "/pst-to-utc/",
+    "/est-to-cet/",
+    "/gmt-to-pkt/",
+    "/gst-to-pkt/",
+}
 WAVE1_TWINS = {
     "/london-to-delhi/": "/london-to-mumbai/",
-    "/delhi-to-london/": "/mumbai-to-london/",
+    "/delhi-to-london/": "/london-to-mumbai/",
     "/new-york-to-delhi/": "/new-york-to-mumbai/",
-    "/delhi-to-new-york/": "/mumbai-to-new-york/",
+    "/delhi-to-new-york/": "/new-york-to-mumbai/",
     "/london-to-lahore/": "/london-to-karachi/",
-    "/lahore-to-london/": "/karachi-to-london/",
+    "/lahore-to-london/": "/london-to-karachi/",
     "/dubai-to-lahore/": "/dubai-to-karachi/",
-    "/lahore-to-dubai/": "/karachi-to-dubai/",
+    "/lahore-to-dubai/": "/dubai-to-karachi/",
     "/london-to-san-francisco/": "/london-to-los-angeles/",
-    "/san-francisco-to-london/": "/los-angeles-to-london/",
+    "/san-francisco-to-london/": "/london-to-los-angeles/",
     "/london-to-toronto/": "/london-to-new-york/",
-    "/toronto-to-london/": "/new-york-to-london/",
-    "/delhi-to-toronto/": "/mumbai-to-new-york/",
+    "/toronto-to-london/": "/london-to-new-york/",
+    "/delhi-to-toronto/": "/new-york-to-mumbai/",
     "/toronto-to-delhi/": "/new-york-to-mumbai/",
     "/london-to-hong-kong/": "/london-to-singapore/",
-    "/hong-kong-to-london/": "/singapore-to-london/",
+    "/hong-kong-to-london/": "/london-to-singapore/",
 }
+
+
+def _mirror(path):
+    a, b = path.strip("/").split("-to-")
+    return f"/{b}-to-{a}/"
 
 
 def _unhold_all():
@@ -86,7 +138,12 @@ def test_hold_pages_lists_each_twin_and_what_it_repeats():
     text = out.getvalue()
     for twin, kept in WAVE1_TWINS.items():
         assert f"  {twin}  same-zone twin of {kept}\n" in text
-    assert "Would hold 16 pages: 16 city_pair (same-zone twin)." in text
+    for kept in WAVE1_KEPT_CITY_PAIRS | WAVE1_KEPT_ZONE_PAIRS:
+        assert f"  {_mirror(kept)}  reverse of {kept}\n" in text
+    assert (
+        "Would hold 58 pages: 27 city_pair (reverse), 16 city_pair (same-zone twin), "
+        "15 zone_pair (reverse)." in text
+    )
     assert not Page.objects.filter(held=True).exists()  # a dry run changes nothing
 
 
@@ -122,8 +179,10 @@ def test_a_held_page_is_never_live(client):
 def test_held_pages_are_not_listed_or_linked(client, url):
     text = client.get(url).content.decode()
     assert "/london-to-mumbai/" in text
-    for twin in WAVE1_TWINS:
-        assert f"{twin}<" not in text and f'"{twin}"' not in text and f"{twin})" not in text
+    held = list(Page.objects.filter(held=True).values_list("path", flat=True))
+    assert len(held) == 58
+    for path in held:
+        assert f"{path}<" not in text and f'"{path}"' not in text and f"{path})" not in text
 
 
 def test_zones_with_other_names_can_keep_the_same_time():
@@ -152,7 +211,23 @@ def test_the_next_wave_never_repeats_a_live_page():
 def test_twins_can_be_switched_off():
     _unhold_all()
     with override_settings(HOLD_SAME_ZONE_TWINS=False):
-        assert published_holds() == []
+        holds = published_holds()
+    # Only reverses: one direction of each of the 35 city pairs and 15 zone pairs.
+    assert {h.reason for h in holds} == {Page.HELD_REVERSE}
+    assert len(holds) == 50
+    assert all(h.page.path == _mirror(h.instead.path) for h in holds)
+
+
+def test_one_direction_of_each_wave_1_pair_stays():
+    live = Page.objects.live()
+    assert set(live.filter(kind=Page.CITY_PAIR).values_list("path", flat=True)) == (
+        WAVE1_KEPT_CITY_PAIRS
+    )
+    assert set(live.filter(kind=Page.ZONE_PAIR).values_list("path", flat=True)) == (
+        WAVE1_KEPT_ZONE_PAIRS
+    )
+    assert Page.objects.filter(held=True).count() == 58
+    assert live.count() == 89  # 7 static, 40 cities, 27 city pairs, 15 zone pairs
 
 
 def test_every_page_type_has_a_page_per_candidate():
@@ -161,9 +236,16 @@ def test_every_page_type_has_a_page_per_candidate():
 
 
 def test_next_wave_takes_the_next_pages_by_priority_and_pings_indexnow():
-    expected = list(
-        Page.objects.filter(published=False).exclude(kind=Page.STATIC).order_by("priority")[:5]
+    # Passing over pages that repeat a live page or an earlier one (a pair's second direction).
+    queue = list(
+        Page.objects.filter(published=False, held=False)
+        .exclude(kind=Page.STATIC)
+        .select_related("city", "city_b", "zone_pair")
+        .order_by("priority")
     )
+    live = Page.objects.live().select_related("city", "city_b", "zone_pair")
+    passed_over = {h.page.pk for h in plan_holds(queue, live)}
+    expected = [p for p in queue if p.pk not in passed_over][:5]
     out = io.StringIO()
     with (
         override_settings(INDEXNOW_KEY="abc123", SITE_DOMAIN="time.test"),
