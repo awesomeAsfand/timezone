@@ -380,3 +380,20 @@ def test_no_live_page_links_to_a_held_page(client):
     for page in Page.objects.live():
         links = set(re.findall(r'href="(/[^"#?]*)', html_of(client, page.path)))
         assert not links & held, (page.path, links & held)
+
+
+# --------------------------------------------- seo.md fix 4: no Email share button
+
+
+def test_no_page_has_an_email_share_button_or_an_empty_email_link(client):
+    # Cloudflare's email protection rewrote the button's href="mailto:" into a link to
+    # /cdn-cgi/l/email-protection, which Googlebot crawled and got 404. The button is gone.
+    urls = [
+        *Page.objects.live().values_list("path", flat=True),
+        "/meeting/?c=karachi,london,new-york&d=2026-12-07&t=09:00Z&len=60",
+    ]
+    for url in urls:
+        html = html_of(client, url)
+        assert 'href="mailto:"' not in html, url
+        assert 'data-share="email"' not in html, url
+    assert 'data-share="gmail"' in html  # the other send buttons stay

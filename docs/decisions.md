@@ -654,3 +654,15 @@ before it was built.
   /time/hong-kong/ and /time/lahore/ have no live pair on either side.
 - **No "Swap" button** on pair pages for now: optional in seo.md, left for later.
 - The test databases (unit and e2e) now run `hold_pages` after wave 1, as production does.
+
+### Fix 4: no Email share button
+
+- **The planner's Email button is removed** (Asfand, 10 December 2026). In the server's HTML
+  it was `href="mailto:"` until the script filled in the message; Cloudflare's Email Address
+  Obfuscation rewrote that into a link to `/cdn-cgi/l/email-protection`, which does not
+  exist on the site. Every planner page linked to it twice and Googlebot got 404.
+- Removing only the address (the script would still set it) or turning off the Cloudflare
+  setting would also have worked; Asfand chose a simpler share bar. Gmail, WhatsApp and
+  "Copy times" remain for sending the times. The `email` link left `share.js` with it.
+- A test checks that no live page or shared-slot page has `href="mailto:"` or an Email
+  button. README's Cloudflare steps say to turn off the obfuscation if `CONTACT_EMAIL` is set.

@@ -166,7 +166,7 @@ the planner, look at it in light and dark mode and at phone width.
 
 Under the selected slot, the planner offers a meeting title and these actions: Google
 Calendar, Outlook (personal), Outlook (work or school), an `.ics` file for Apple Calendar and
-other apps, Gmail, any email app, WhatsApp, copy the times, and copy a link to the slot.
+other apps, Gmail, WhatsApp, copy the times, and copy a link to the slot.
 
 | Address | What it is |
 | --- | --- |
@@ -312,6 +312,10 @@ Done once, in order. Steps 1 to 4 are done for www.worldtimetally.com (December 
 5. Leave **Rocket Loader** off, add no rule that caches HTML, leave **Bot Fight Mode** off,
    never set the AI crawler "Training" category to Block (it also catches Googlebot and
    Bingbot), and leave Cloudflare's managed robots.txt off (the site makes its own).
+6. Scrape Shield, **Email Address Obfuscation**: it rewrites email links in the HTML into
+   links to `/cdn-cgi/l/email-protection`, which Googlebot crawls and gets 404. No page has an
+   email link today (the planner's Email button was removed in December 2026). If you set
+   `CONTACT_EMAIL`, the Contact and About pages get one: turn this setting off then.
 
 **2. DigitalOcean Droplet**: Ubuntu LTS, 2 GB / 1 CPU, your SSH key, Monitoring ticked.
 
