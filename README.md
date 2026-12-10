@@ -308,7 +308,7 @@ Done once, in order. Steps 1 to 4 are done for www.worldtimetally.com (December 
 **1. Cloudflare** (dashboard for worldtimetally.com)
 
 1. SSL/TLS, Overview: encryption mode **Full (strict)**.
-2. SSL/TLS, Edge Certificates: **Always Use HTTPS** on. Leave HSTS off there (Django sends it).
+2. SSL/TLS, Edge Certificates: **Always Use HTTPS** on (see step 7). Leave HSTS off there (Django sends it).
 3. SSL/TLS, Origin Server: **Create Certificate**, RSA, hostnames `worldtimetally.com` and
    `*.worldtimetally.com`, 15 years. Keep the certificate and the private key (the key is
    shown only once).
@@ -321,6 +321,19 @@ Done once, in order. Steps 1 to 4 are done for www.worldtimetally.com (December 
    links to `/cdn-cgi/l/email-protection`, which Googlebot crawls and gets 404. No page has an
    email link today (the planner's Email button was removed in December 2026). If you set
    `CONTACT_EMAIL`, the Contact and About pages get one: turn this setting off then.
+7. Rules, **Redirect Rules**: send the bare domain to `www` in one step. Without this,
+   http://worldtimetally.com/ takes two redirects (Cloudflare's Always Use HTTPS first, then
+   Caddy). Create rule: name `Bare domain to www`; custom filter expression
+   `(http.host eq "worldtimetally.com")`; then type **Dynamic**, expression
+   `concat("https://www.worldtimetally.com", http.request.uri.path)`, status **301**,
+   **Preserve query string** ticked; Deploy. Test with
+   `curl -sI http://worldtimetally.com/time/london/` (in PowerShell, `curl.exe`): one 301 whose
+   `Location` starts with `https://www.`.
+   If it still takes two hops, turn **Always Use HTTPS** off (SSL/TLS, Edge Certificates) and
+   add a second rule straight away, so plain http is still upgraded: name `www http to https`,
+   expression `(http.host eq "www.worldtimetally.com" and not ssl)`, the same dynamic target,
+   301 and query string. Then each of http and https, with and without `www`, should take at
+   most one 301 to `https://www.worldtimetally.com/`.
 
 **2. DigitalOcean Droplet**: Ubuntu LTS, 2 GB / 1 CPU, your SSH key, Monitoring ticked.
 
