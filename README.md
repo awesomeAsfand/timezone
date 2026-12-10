@@ -212,11 +212,22 @@ docker compose run --rm web python manage.py release_wave --size 100    # a smal
 ```
 
 The first release publishes wave 1 (`data/wave1.csv`). Each later one publishes the next
-`WAVE_SIZE` pages (150) by priority. **Release a new wave only when at least 70% of published
+`WAVE_SIZE` pages (150) by priority, passing over any page that would repeat a live page. **Release a new wave only when at least 70% of published
 pages show as indexed in Search Console**, about two weeks after the last; log every wave in
 [docs/indexing-log.md](docs/indexing-log.md). With `INDEXNOW_KEY` set and a real
 `SITE_DOMAIN`, `release_wave` tells IndexNow (Bing and others) about the new pages; generate a
 key once with `python -c "import secrets; print(secrets.token_hex(16))"`.
+
+**Held pages.** A city pair whose cities keep the same clocks and weekends as another
+published pair's (a same-zone twin: /london-to-delhi/ beside /london-to-mumbai/) repeats every
+figure, so it is held: unpublished, 404, and never picked by a wave. The page with the lower
+priority number stays. `HOLD_SAME_ZONE_TWINS=false` switches this rule off. Held pages keep
+their wave and publish date; `Page.held_reason` says why.
+
+```sh
+docker compose run --rm web python manage.py hold_pages --dry-run   # list what would be held, and what each repeats
+docker compose run --rm web python manage.py hold_pages             # hold them (running it again changes nothing)
+```
 
 | Address | What it is |
 | --- | --- |
@@ -231,7 +242,7 @@ check an unpublished page, log in to the admin as staff and open its address.
 
 Settings for this part (in `.env`): `SITE_NAME`, `SITE_DOMAIN` (the main address, with `www`:
 `www.worldtimetally.com` in production; local development keeps `www.example.com`), `SITE_OWNER` (named on the About page), `CONTACT_EMAIL` (Contact page; empty
-shows "coming soon"), `WAVE_SIZE`, `ROBOTS_ALLOW_AI_TRAINING`, `INDEXNOW_KEY`.
+shows "coming soon"), `WAVE_SIZE`, `HOLD_SAME_ZONE_TWINS`, `ROBOTS_ALLOW_AI_TRAINING`, `INDEXNOW_KEY`.
 
 ## Production
 

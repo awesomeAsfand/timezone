@@ -25,6 +25,11 @@ class Command(BaseCommand):
         wave = plan_wave(size)
         for missing in wave.missing:
             self.stdout.write(self.style.WARNING(f"  Not in the database, skipped: {missing}"))
+        if wave.skipped:
+            self.stdout.write(
+                f"  Passed over {len(wave.skipped)} pages that would repeat a live page or an "
+                "earlier page of this wave (same-zone twins)."
+            )
         if not wave.pages:
             self.stdout.write("Nothing left to publish.")
             return

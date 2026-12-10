@@ -156,6 +156,9 @@ SEARCH_RATE_LIMIT_PER_MINUTE = env_int("SEARCH_RATE_LIMIT_PER_MINUTE", 120)
 
 # Staged release to Google: pages published per wave after wave 1 (data/wave1.csv).
 WAVE_SIZE = env_int("WAVE_SIZE", 150)
+# Hold back same-zone twins: city pairs whose cities keep the same clocks and weekends as a
+# live pair's, so every figure on the page repeats it (pages/publishing.py, hold_pages).
+HOLD_SAME_ZONE_TWINS = env_bool("HOLD_SAME_ZONE_TWINS", True)
 # robots.txt: AI training crawlers (GPTBot, ClaudeBot, Google-Extended, CCBot). Asfand chose
 # to allow them (Phase 0). Search and answer crawlers are always allowed.
 ROBOTS_ALLOW_AI_TRAINING = env_bool("ROBOTS_ALLOW_AI_TRAINING", True)

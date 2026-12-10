@@ -594,3 +594,39 @@ deploys automatically").
   for two factors. The admin stays at its hidden address (`DJANGO_ADMIN_URL`), which with a
   long unique password is now its main protection. Deleting that line and running
   `scripts/deploy.sh` turns the code back on; the authenticator already set up still works.
+
+## SEO fixes, December 2026 (10 December 2026)
+
+From the technical SEO check of 10 December 2026 and `seo.md`. Asfand approved each fix
+before it was built.
+
+### Fix 1: hold back same-zone twins
+
+- **Same-zone twin:** a city pair whose first cities keep the same time and whose second
+  cities keep the same time, with the same weekend days on each side. Every figure on the
+  page repeats the other pair; only a city name changes (/new-york-to-delhi/ and
+  /new-york-to-mumbai/ were 100% identical once the name was swapped).
+- **"Keeps the same time" compares offsets, not zone names:** the offset now and every
+  clock change in the next 12 months (`Clocks` in `pages/publishing.py`). America/Toronto
+  keeps the same time as America/New_York, and Asia/Hong_Kong and Asia/Manila as
+  Asia/Singapore, so /london-to-toronto/ repeats /london-to-new-york/. Comparing names
+  would miss these, and in later waves London to Paris, Berlin, Madrid, Rome and Amsterdam.
+- **One page per group stays: the one with the lowest priority number.** In wave 1 that
+  holds 16 of the 70 city pairs (both directions of London–Delhi, New York–Delhi,
+  London–Lahore, Dubai–Lahore, London–San Francisco, London–Toronto, Delhi–Toronto and
+  London–Hong Kong).
+- **`hold_pages` compares published pages only** (Asfand, 10 December 2026). Applied to all
+  9,900 pair rows, the rule would have held 5 live pages, such as /new-york-to-manila/,
+  because unpublished pages that outrank them, such as /new-york-to-singapore/, have the
+  same clocks. Unpublished rows are left alone; later waves are guarded instead:
+  `plan_wave` passes over any page that would repeat a live page or an earlier page of the
+  same wave, so a live page always wins its group.
+- **Held pages** (`Page.held`, `Page.held_reason`) are unpublished and return 404, like any
+  unpublished page, and keep their `wave` and `published_at` for history. `Page.is_live`
+  and `PageQuerySet.live()` both exclude them, in case one is published again by hand.
+  No redirect for a twin: it is about another city, so sending a Delhi visitor to the
+  Mumbai page would mislead.
+- **`HOLD_SAME_ZONE_TWINS`** (default true) switches the twin rule off. Leave it on: the
+  extra facts planned in fix 3 differ between twins only in sunrise and sunset.
+- To undo: `Page.objects.filter(held_reason="same-zone twin").update(held=False,
+  held_reason="", published=True)`, then `bump_pages_version()`, with the setting off.
