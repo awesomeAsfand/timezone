@@ -7,7 +7,7 @@ checked about two weeks after the last release (see "Staged release to Google" i
 
 | Wave | Released | Pages published | Indexed after 2 weeks | Indexed after 4 weeks | Notes |
 | --- | --- | --- | --- | --- | --- |
-| 1 | not yet (launch) | 148 planned | | | `data/wave1.csv`; `/widget/` waits for Phase 5 |
+| 1 | 9 Dec 2026 | 147 | | | `data/wave1.csv` (148 approved; `/meeting-planner/` became a redirect to `/`). Sitemap submitted to Search Console 9 Dec 2026. Check 2 weeks: about 23 Dec 2026 |
 
 ## AI answer engines
 

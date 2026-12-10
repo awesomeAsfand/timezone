@@ -3,12 +3,19 @@
 Wave 1 is the approved list in data/wave1.csv. Later waves take the next pages by priority:
 sync_pages orders city pages, city pairs and zone pairs into one queue, mixing them as wave 1
 does (7 pairs, 4 cities, 3 zone pairs at a time), each list in its own rank order.
+
+Pair pages that repeat another page are held (plan_holds, hold_pages) and never published:
+the reverse direction of a pair (its facts from the other side), and a same-zone twin (every
+figure of another pair, with only a city name changed). A held reverse redirects to the
+direction that stays (views.pair_page); a held twin is 404.
 """
 
 import csv
 import json
 import urllib.request
+from collections.abc import Iterable
 from dataclasses import dataclass, field
+from datetime import datetime, timedelta
 from pathlib import Path
 
 from django.conf import settings
@@ -17,6 +24,8 @@ from django.db.models import Max
 from django.utils import timezone
 
 from places.models import City
+from places.weekends import weekend_from_rules, weekend_rules
+from zones import timemath
 from zones.models import AbbreviationPair
 
 from .cache import bump_pages_version
@@ -122,15 +131,126 @@ def sync_pages() -> SyncResult:
     return result
 
 
+# ------------------------------------------------------------------ held pages
+
+
+@dataclass(frozen=True)
+class Hold:
+    page: Page
+    reason: str  # Page.HELD_TWIN or Page.HELD_REVERSE
+    instead: Page  # the page that stays
+
+
+class Clocks:
+    """What two pair pages are compared on, worked out once per run: each zone's UTC offsets
+    over the next 12 months, and each city's weekend days."""
+
+    def __init__(self, now: datetime | None = None):
+        self.start = now or timezone.now()
+        self.end = self.start + timedelta(days=366)
+        self._zones: dict[str, tuple] = {}
+        self._rules: dict | None = None
+
+    def zone(self, tz: str) -> tuple:
+        """The offset now and every change in the next 12 months. Two zones with the same
+        answer keep the same time, whatever their names: America/Toronto and America/New_York."""
+        if tz not in self._zones:
+            changes = timemath.transitions_between(tz, self.start, self.end)
+            self._zones[tz] = (
+                timemath.offset_minutes(tz, self.start),
+                tuple((t.instant, t.offset_after) for t in changes),
+            )
+        return self._zones[tz]
+
+    def keeps_same_time(self, tz_a: str, tz_b: str) -> bool:
+        return tz_a == tz_b or self.zone(tz_a) == self.zone(tz_b)
+
+    def side(self, city: City) -> tuple:
+        """One end of a city pair: its clocks and its weekend days."""
+        if self._rules is None:
+            self._rules = weekend_rules()
+        weekend = weekend_from_rules(self._rules, city.country_id, city.region_id)
+        return self.zone(city.timezone), tuple(weekend)
+
+
+def _group(page: Page, clocks: Clocks) -> tuple:
+    """Pages with the same group repeat each other; one page per group stays. A group holds
+    both directions of a pair (/london-to-new-york/ and /new-york-to-london/) and, for city
+    pairs, every same-zone twin of either direction: its two sides, in either order."""
+    if page.kind == Page.ZONE_PAIR:
+        return ("zone", *sorted([page.zone_pair.from_slug, page.zone_pair.to_slug]))
+    if page.kind == Page.CITY_PAIR and settings.HOLD_SAME_ZONE_TWINS:
+        return ("city", *sorted([clocks.side(page.city), clocks.side(page.city_b)]))
+    if page.kind == Page.CITY_PAIR:
+        return ("city", *sorted([page.city_id, page.city_b_id]))
+    return ("page", page.pk)
+
+
+def _is_mirror(page: Page, other: Page) -> bool:
+    """Whether page is other's two places in the other order."""
+    if page.kind == Page.ZONE_PAIR:
+        a, b = page.zone_pair, other.zone_pair
+        return (a.from_slug, a.to_slug) == (b.to_slug, b.from_slug)
+    return (page.city_id, page.city_b_id) == (other.city_b_id, other.city_id)
+
+
+def plan_holds(
+    candidates: Iterable[Page], live: Iterable[Page] = (), now: datetime | None = None
+) -> list[Hold]:
+    """Which candidate pair pages to hold so that each group of pages that repeat each other
+    keeps one page: a live page if the group has one, otherwise the candidate with the lowest
+    priority number. A held page is the "reverse" of the page that stays if it is the same two
+    places in the other order, otherwise its "same-zone twin". Pages of other kinds are never
+    held. City pairs need city and city_b; zone pairs need zone_pair."""
+    clocks = Clocks(now)
+    keep: dict[tuple, Page] = {}
+    for page in sorted((p for p in live if p.kind in Page.PAIR_KINDS), key=lambda p: p.priority):
+        keep.setdefault(_group(page, clocks), page)
+    holds = []
+    for page in sorted(
+        (p for p in candidates if p.kind in Page.PAIR_KINDS), key=lambda p: p.priority
+    ):
+        winner = keep.setdefault(_group(page, clocks), page)
+        if winner is not page:
+            reason = Page.HELD_REVERSE if _is_mirror(page, winner) else Page.HELD_TWIN
+            holds.append(Hold(page, reason, winner))
+    return holds
+
+
+def _pair_pages(queryset):
+    return queryset.filter(kind__in=Page.PAIR_KINDS).select_related("city", "city_b", "zone_pair")
+
+
+def published_holds(now: datetime | None = None) -> list[Hold]:
+    """The published pair pages to hold (hold_pages). Only published pages are compared, so a
+    live page is never held because an unpublished page outranks it."""
+    return plan_holds(_pair_pages(Page.objects.filter(published=True, held=False)), now=now)
+
+
+@transaction.atomic
+def apply_holds(holds: list[Hold]) -> None:
+    """Hold and unpublish the pages. They keep their wave and published_at for history."""
+    for reason in {h.reason for h in holds}:
+        Page.objects.filter(pk__in=[h.page.pk for h in holds if h.reason == reason]).update(
+            held=True, held_reason=reason, published=False
+        )
+    transaction.on_commit(bump_pages_version)
+
+
+# ------------------------------------------------------------------ waves
+
+
 @dataclass
 class ReleaseResult:
     wave: int
     pages: list[Page]
     missing: list[str] = field(default_factory=list)  # wave-1 rows with no page here
+    skipped: list[Hold] = field(default_factory=list)  # passed over: they repeat another page
 
 
 def plan_wave(size: int | None = None) -> ReleaseResult:
-    """The next wave, without publishing it."""
+    """The next wave, without publishing it. Held pages are never picked; nor is a page that
+    would repeat a live page or an earlier page of the same wave (plan_holds)."""
     last = Page.objects.aggregate(m=Max("wave"))["m"] or 0
     wave = last + 1
     if wave == 1:
@@ -138,14 +258,25 @@ def plan_wave(size: int | None = None) -> ReleaseResult:
         found = {(p.kind, p.key): p for p in Page.objects.filter(key__in=[k for _, k in wanted])}
         return ReleaseResult(
             wave,
-            [found[w] for w in wanted if w in found and not found[w].published],
+            [
+                found[w]
+                for w in wanted
+                if w in found and not found[w].published and not found[w].held
+            ],
             [f"{kind} {key}" for kind, key in wanted if (kind, key) not in found],
         )
     size = size or settings.WAVE_SIZE
-    pages = list(
-        Page.objects.filter(published=False).exclude(kind=Page.STATIC).order_by("priority")[:size]
+    queue = list(
+        Page.objects.filter(published=False, held=False)
+        .exclude(kind=Page.STATIC)
+        .select_related("city", "city_b", "zone_pair")
+        .order_by("priority")
     )
-    return ReleaseResult(wave, pages)
+    holds = {h.page.pk: h for h in plan_holds(queue, _pair_pages(Page.objects.live()))}
+    pages = [p for p in queue if p.pk not in holds][:size]
+    last_priority = pages[-1].priority if pages else -1
+    skipped = [h for h in holds.values() if h.page.priority < last_priority]
+    return ReleaseResult(wave, pages, skipped=sorted(skipped, key=lambda h: h.page.priority))
 
 
 @transaction.atomic

@@ -579,3 +579,78 @@ deploys automatically").
   `scripts/deploy.sh` after they pass. No image registry is used.
 - Rehearsed locally (a local repository standing in for GitHub): first deploy, a second
   deploy through `git pull`, rollback.
+
+## Launch (9 December 2026)
+
+- **Live at https://www.worldtimetally.com**, deployed from the server with
+  `scripts/deploy.sh`. Data imported with `import_data`; wave 1 released: 147 pages, the
+  approved `data/wave1.csv` less `/meeting-planner/` (now a redirect to `/`). The sitemap
+  index (147 URLs) was submitted to Google Search Console the same day.
+- Checked from outside after release: wave-1 pages answer 200, unpublished pages 404, the
+  bare domain redirects to `www`, robots.txt and security headers are served, and
+  Bingbot, OAI-SearchBot, GPTBot, ClaudeBot and PerplexityBot get 200 through Cloudflare.
+- **Admin two-factor login turned off** (Asfand, 9 December 2026): `ADMIN_REQUIRE_2FA=false`
+  in the server's `.env`; the admin asks for username and password only. The brief asked
+  for two factors. The admin stays at its hidden address (`DJANGO_ADMIN_URL`), which with a
+  long unique password is now its main protection. Deleting that line and running
+  `scripts/deploy.sh` turns the code back on; the authenticator already set up still works.
+
+## SEO fixes, December 2026 (10 December 2026)
+
+From the technical SEO check of 10 December 2026 and `seo.md`. Asfand approved each fix
+before it was built.
+
+### Fix 1: hold back same-zone twins
+
+- **Same-zone twin:** a city pair whose first cities keep the same time and whose second
+  cities keep the same time, with the same weekend days on each side. Every figure on the
+  page repeats the other pair; only a city name changes (/new-york-to-delhi/ and
+  /new-york-to-mumbai/ were 100% identical once the name was swapped).
+- **"Keeps the same time" compares offsets, not zone names:** the offset now and every
+  clock change in the next 12 months (`Clocks` in `pages/publishing.py`). America/Toronto
+  keeps the same time as America/New_York, and Asia/Hong_Kong and Asia/Manila as
+  Asia/Singapore, so /london-to-toronto/ repeats /london-to-new-york/. Comparing names
+  would miss these, and in later waves London to Paris, Berlin, Madrid, Rome and Amsterdam.
+- **One page per group stays: the one with the lowest priority number.** In wave 1 that
+  holds 16 of the 70 city pairs (both directions of London–Delhi, New York–Delhi,
+  London–Lahore, Dubai–Lahore, London–San Francisco, London–Toronto, Delhi–Toronto and
+  London–Hong Kong).
+- **`hold_pages` compares published pages only** (Asfand, 10 December 2026). Applied to all
+  9,900 pair rows, the rule would have held 5 live pages, such as /new-york-to-manila/,
+  because unpublished pages that outrank them, such as /new-york-to-singapore/, have the
+  same clocks. Unpublished rows are left alone; later waves are guarded instead:
+  `plan_wave` passes over any page that would repeat a live page or an earlier page of the
+  same wave, so a live page always wins its group.
+- **Held pages** (`Page.held`, `Page.held_reason`) are unpublished and return 404, like any
+  unpublished page, and keep their `wave` and `published_at` for history. `Page.is_live`
+  and `PageQuerySet.live()` both exclude them, in case one is published again by hand.
+  No redirect for a twin: it is about another city, so sending a Delhi visitor to the
+  Mumbai page would mislead.
+- **`HOLD_SAME_ZONE_TWINS`** (default true) switches the twin rule off. Leave it on: the
+  extra facts planned in fix 3 differ between twins only in sunrise and sunset.
+- To undo: `Page.objects.filter(held_reason="same-zone twin").update(held=False,
+  held_reason="", published=True)`, then `bump_pages_version()`, with the setting off.
+
+### Fix 2: one direction of each pair, the other redirects to it
+
+- **Both directions repeated each other:** /london-to-new-york/ and /new-york-to-london/ shared
+  96–99% of their words, so wave 1's 70 city pairs covered only 35 pairs of places, and its
+  30 zone pairs 15.
+- **One page per group, the reverse included.** A group is now both directions of a pair
+  and, for city pairs, every same-zone twin of either direction (the two sides in either
+  order); the page with the lowest priority number stays. A held page is a "reverse" if it
+  is the page that stays with its two places swapped, otherwise a "same-zone twin". Wave 1:
+  58 held (27 city pairs reverse, 16 city pairs twin, 15 zone pairs reverse), 89 indexable
+  (7 static, 40 cities, 27 city pairs, 15 zone pairs). Applied in one pass, the two rules
+  can never leave both directions of a pair held while a page for them should stay.
+- **A 301 (permanent redirect), not noindex.** `pair_page` sends a request for a held
+  direction to the live one. With noindex, every pair page would link to a page Google is
+  told to drop. A held twin's other direction is held too, so it stays 404. Staff still
+  get the preview of the held page itself.
+- **City pages link pairs from either side**, in priority order, at most 10, each named in
+  its own order ("London to Tokyo time"). The live direction usually starts with the
+  higher-ranked city, so without this 13 city pages (/time/tokyo/, /time/sydney/,
+  /time/mumbai/ and others) would have lost every pair link. /time/toronto/,
+  /time/hong-kong/ and /time/lahore/ have no live pair on either side.
+- **No "Swap" button** on pair pages for now: optional in seo.md, left for later.
+- The test databases (unit and e2e) now run `hold_pages` after wave 1, as production does.

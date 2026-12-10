@@ -31,6 +31,7 @@ def django_db_setup(django_db_setup, django_db_blocker):
     with django_db_blocker.unblock():
         call_command("import_data", sample=True, stdout=io.StringIO())
         call_command("release_wave", no_ping=True, stdout=io.StringIO())
+        call_command("hold_pages", stdout=io.StringIO())  # as production does
 
 
 @pytest.fixture(scope="session")

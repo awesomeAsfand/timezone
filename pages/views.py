@@ -4,7 +4,7 @@ from datetime import UTC, datetime
 
 from django.conf import settings
 from django.db.models import Count, Q
-from django.http import Http404, HttpResponse
+from django.http import Http404, HttpResponse, HttpResponsePermanentRedirect
 from django.shortcuts import render
 from django.template.loader import render_to_string
 from django.utils import timezone
@@ -98,10 +98,12 @@ def city_page(request, slug):
         city = page.city
         f = facts.city_facts(city, t)
         zones = [city.timezone] + [h.timezone for h, _ in f.hub_overlaps]
+        # Either side: one direction of each pair is live, often the one starting elsewhere.
         pairs = list(
-            _live(kind=Page.CITY_PAIR, city=city)
-            .select_related("city_b")
-            .order_by("city_b__pair_rank")[:10]
+            _live(kind=Page.CITY_PAIR)
+            .filter(Q(city=city) | Q(city_b=city))
+            .select_related("city", "city_b")
+            .order_by("priority")[:10]
         )
         seo = Seo(
             f.title,
@@ -140,7 +142,15 @@ def _clock_data(tz: str, t: datetime) -> dict:
 
 
 def pair_page(request, a, b):
-    page, preview = _find(request, f"/{a}-to-{b}/")
+    try:
+        page, preview = _find(request, f"/{a}-to-{b}/")
+    except Http404:
+        # One direction of each pair stays (pages/publishing.py); the other moved there for
+        # good. Staff still preview the held page itself (_find returns it to them).
+        mirror = _live(kind__in=Page.PAIR_KINDS, path=f"/{b}-to-{a}/").first()
+        if mirror is None:
+            raise
+        return HttpResponsePermanentRedirect(mirror.path)
     if page.kind == Page.ZONE_PAIR:
         return _serve(request, page, preview, lambda: _zone_pair(page, preview))
     if page.kind != Page.CITY_PAIR:

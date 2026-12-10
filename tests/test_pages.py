@@ -7,6 +7,7 @@ from datetime import UTC, datetime
 
 import pytest
 from django.core.cache import cache
+from django.db.models import Q
 from django.test import override_settings
 
 from pages import views
@@ -40,7 +41,8 @@ def head(html, pattern):
 
 
 def unpublished(kind):
-    return Page.objects.filter(kind=kind, published=False).order_by("priority").first()
+    """The first page of a kind not yet released (held pages are tested on their own)."""
+    return Page.objects.filter(kind=kind, published=False, held=False).order_by("priority").first()
 
 
 @pytest.mark.parametrize("url,title", PAGES.items())
@@ -316,3 +318,65 @@ def test_zone_pair_with_utc_shows_both_rows(client):
     assert planner_rows(html) == ["tz-pst", "tz-utc"]
     seed = re.search(r'<script id="planner-seed" type="application/json">(.*?)</script>', html)
     assert {"tz-pst", "tz-utc"} <= {c["slug"] for c in json.loads(seed.group(1))}
+
+
+# ------------------------------------------------- seo.md fix 2: one direction of each pair
+
+
+def test_the_other_direction_of_every_pair_redirects_to_the_one_that_stays(client):
+    kept = Page.objects.live().filter(kind__in=Page.PAIR_KINDS)
+    assert kept.count() == 42  # 27 city pairs, 15 zone pairs
+    for page in kept:
+        a, b = page.path.strip("/").split("-to-")
+        response = client.get(f"/{b}-to-{a}/")
+        assert response.status_code == 301, page.path
+        assert response["Location"] == page.path
+
+
+def test_held_twins_and_unknown_pairs_stay_404(client):
+    # /delhi-to-london/ is a held twin, and so is its other direction: no page to send it to.
+    for path in ["/london-to-delhi/", "/delhi-to-london/", "/london-to-toronto/"]:
+        assert client.get(path).status_code == 404, path
+    assert client.get("/london-to-atlantis/").status_code == 404
+    assert client.get("/atlantis-to-london/").status_code == 404
+    # Not yet released, and its other direction is not live either.
+    page = unpublished(Page.CITY_PAIR)
+    a, b = page.path.strip("/").split("-to-")
+    assert not Page.objects.live().filter(path=f"/{b}-to-{a}/").exists()
+    assert client.get(page.path).status_code == 404
+
+
+def test_staff_preview_a_held_reverse_instead_of_being_redirected(client, django_user_model):
+    staff = django_user_model.objects.create_user("editor", password="x", is_staff=True)
+    client.force_login(staff)
+    html = html_of(client, "/new-york-to-london/")
+    assert "Preview: this page is not published" in html
+
+
+def test_city_pages_link_their_pairs_from_either_side(client):
+    html = html_of(client, "/time/tokyo/")
+    for path, name in [
+        ("/london-to-tokyo/", "London to Tokyo time"),
+        ("/new-york-to-tokyo/", "New York City to Tokyo time"),
+        ("/los-angeles-to-tokyo/", "Los Angeles to Tokyo time"),
+    ]:
+        assert f'href="{path}">{name}</a>' in html
+
+    for city_page in Page.objects.live().filter(kind=Page.CITY).select_related("city"):
+        pairs = (
+            Page.objects.live()
+            .filter(kind=Page.CITY_PAIR)
+            .filter(Q(city=city_page.city) | Q(city_b=city_page.city))
+            .order_by("priority")[:10]
+        )
+        html = html_of(client, city_page.path)
+        for pair in pairs:
+            assert f'href="{pair.path}"' in html, (city_page.path, pair.path)
+
+
+def test_no_live_page_links_to_a_held_page(client):
+    held = set(Page.objects.filter(held=True).values_list("path", flat=True))
+    assert len(held) == 58
+    for page in Page.objects.live():
+        links = set(re.findall(r'href="(/[^"#?]*)', html_of(client, page.path)))
+        assert not links & held, (page.path, links & held)
