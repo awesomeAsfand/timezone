@@ -380,3 +380,99 @@ def test_no_live_page_links_to_a_held_page(client):
     for page in Page.objects.live():
         links = set(re.findall(r'href="(/[^"#?]*)', html_of(client, page.path)))
         assert not links & held, (page.path, links & held)
+
+
+# --------------------------------------------- seo.md fix 4: no Email share button
+
+
+def test_no_page_has_an_email_share_button_or_an_empty_email_link(client):
+    # Cloudflare's email protection rewrote the button's href="mailto:" into a link to
+    # /cdn-cgi/l/email-protection, which Googlebot crawled and got 404. The button is gone.
+    urls = [
+        *Page.objects.live().values_list("path", flat=True),
+        "/meeting/?c=karachi,london,new-york&d=2026-12-07&t=09:00Z&len=60",
+    ]
+    for url in urls:
+        html = html_of(client, url)
+        assert 'href="mailto:"' not in html, url
+        assert 'data-share="email"' not in html, url
+    assert 'data-share="gmail"' in html  # the other send buttons stay
+
+
+# ---------------------------------------------------- seo.md fix 5: the site icon
+
+
+@pytest.mark.parametrize(
+    "url,content_type", [("/favicon.ico", "image/"), ("/favicon.svg", "image/svg+xml")]
+)
+def test_the_site_icon_is_served_at_the_root(client, url, content_type):
+    response = client.get(url)
+    assert response.status_code == 200
+    assert response["Content-Type"].startswith(content_type)
+    body = b"".join(response.streaming_content) if response.streaming else response.content
+    if url.endswith(".ico"):
+        # An icon file (type 1) holding 2 images: 48 and 32 px.
+        assert body[:6] == b"\x00\x00\x01\x00\x02\x00"
+        assert (body[6], body[22]) == (48, 32)
+
+
+@pytest.mark.parametrize("url", ["/", "/time/london/", "/london-to-new-york/", "/pst-to-ist/"])
+def test_every_page_links_the_site_icon(client, url):
+    html = html_of(client, url)
+    assert '<link rel="icon" href="/favicon.ico" sizes="48x48">' in html
+    assert '<link rel="icon" href="/favicon.svg" type="image/svg+xml">' in html
+    assert client.get("/no-such-page/").content.decode().count('rel="icon"') == 2
+
+
+# ------------------------------------------- seo.md fix 8: more links from city pages
+
+
+@pytest.mark.parametrize(
+    "url,links",
+    [
+        ("/time/abu-dhabi/", ["/time/dubai/"]),
+        ("/time/toronto/", ["/time/new-york/"]),  # America/Toronto keeps New York's time
+        ("/time/lahore/", ["/time/karachi/", "/time/islamabad/"]),
+        ("/time/hong-kong/", ["/time/singapore/", "/time/manila/", "/time/shanghai/"]),
+    ],
+)
+def test_city_pages_link_cities_with_the_same_time(client, url, links):
+    html = html_of(client, url)
+    assert "Cities with the same time as" in html
+    for path in links:
+        assert f'href="{path}">Time in ' in html, path
+
+
+@pytest.mark.parametrize(
+    "url,links",
+    [
+        ("/time/new-york/", ["/est-to-ist/", "/est-to-pst/", "/cst-to-est/"]),
+        ("/time/mumbai/", ["/pst-to-ist/", "/est-to-ist/"]),
+        ("/time/london/", ["/gmt-to-ist/", "/est-to-gmt/"]),
+        ("/time/karachi/", ["/gmt-to-pkt/", "/gst-to-pkt/"]),
+    ],
+)
+def test_city_pages_link_zone_pairs_of_their_main_abbreviation(client, url, links):
+    html = html_of(client, url)
+    for path in links:
+        assert f'href="{path}"' in html, path
+
+
+def test_zone_pair_links_follow_the_main_meaning_not_the_letters(client):
+    # Manila shows "PST" (Philippine Standard Time) and Shanghai "CST" (China Standard
+    # Time), but /pst-to-ist/ and /cst-to-ist/ are about US Pacific and US Central time.
+    assert 'href="/pst-' not in html_of(client, "/time/manila/")
+    assert 'href="/cst-' not in html_of(client, "/time/shanghai/")
+    assert "Time zone converters" not in html_of(client, "/time/toronto/")  # accepted limit
+
+
+def test_city_page_links_are_live_and_at_most_six_of_each_kind(client):
+    live = set(Page.objects.live().values_list("path", flat=True))
+    for page in Page.objects.live().filter(kind=Page.CITY):
+        html = html_of(client, page.path)
+        main = html.split('id="cmp-h"')[1].split("</section>")[0]
+        cities = re.findall(r'href="(/time/[^"]+)">Time in ', main)
+        zones = re.findall(r'href="(/[a-z]+-to-[a-z]+/)">[A-Z]+ to [A-Z]+</a>', main)
+        assert page.path not in cities
+        assert len(cities) <= 6 and len(zones) <= 6, page.path
+        assert set(cities) | set(zones) <= live, page.path

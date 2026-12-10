@@ -79,6 +79,18 @@
     {% for p in pairs %}<li><a class="inline-block py-1 underline" href="{{ p.path }}">{{ p.city.name }} to {{ p.city_b.name }} time</a></li>{% endfor %}
   </ul>
   {% endif %}
+  {% if same_time %}
+  <h3 class="mt-6 text-lg font-semibold">Cities with the same time as {{ f.city.name }}</h3>
+  <ul class="mt-2 grid gap-x-6 gap-y-1 sm:grid-cols-2">
+    {% for p in same_time %}<li><a class="inline-block py-1 underline" href="{{ p.path }}">Time in {{ p.city.name }}</a></li>{% endfor %}
+  </ul>
+  {% endif %}
+  {% if converters %}
+  <h3 class="mt-6 text-lg font-semibold">Time zone converters</h3>
+  <ul class="mt-2 grid gap-x-6 gap-y-1 sm:grid-cols-2">
+    {% for p in converters %}<li><a class="inline-block py-1 underline" href="{{ p.path }}">{{ p.zone_pair.from_slug|upper }} to {{ p.zone_pair.to_slug|upper }}</a></li>{% endfor %}
+  </ul>
+  {% endif %}
   <p class="mt-3"><a class="inline-block py-1 font-semibold underline" href="/#{{ f.city.slug }}">Plan a meeting with {{ f.city.name }} in the meeting planner</a></p>
 </section>
 

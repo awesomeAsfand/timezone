@@ -61,6 +61,7 @@ Settings come from `.env.example`. To change one locally, copy it to `.env` and 
 | `make check-search` | `docker compose run --rm web python manage.py check_search` | After a full import: check that 37 known searches rank the right city first |
 | `make e2e` | `docker compose --profile e2e run --rm --build e2e pytest e2e -p no:cacheprovider` | Browser tests in a headless Chromium (the first run builds the image, a few minutes) |
 | `make og-images` | `docker compose --profile e2e run --rm --no-deps e2e python scripts/og_images.py` | Redraw the social preview images in `static/og/` |
+| `make favicon` | `docker compose --profile e2e run --rm --no-deps e2e python scripts/favicon.py` | Redraw the site icon (`/favicon.ico`, `/favicon.svg`) in `static/root/` from the header logo |
 
 To wipe the local database and start fresh: `docker compose down -v`, then `make up`.
 
@@ -100,7 +101,8 @@ static/js/clock.js live clocks on city and pair pages and in the widget
 static/js/consent.js GA4 behind the cookie banner (only when GA4_MEASUREMENT_ID is set)
 static/js/widget.js the widget builder on /widget/
 static/og/         social preview images, one per page type (make og-images)
-scripts/           server scripts (provision, deploy, restore, ...) and og_images.py
+static/root/       files served at the site root: favicon.ico and favicon.svg (make favicon)
+scripts/           server scripts (provision, deploy, restore, ...), og_images.py and favicon.py
 deploy/            production: Caddy settings, the backup image, the settings template
 static/            static files (built CSS is not committed)
 tests/             pytest tests; tests/fixtures/time_cases.json is shared with the planner
@@ -166,7 +168,7 @@ the planner, look at it in light and dark mode and at phone width.
 
 Under the selected slot, the planner offers a meeting title and these actions: Google
 Calendar, Outlook (personal), Outlook (work or school), an `.ics` file for Apple Calendar and
-other apps, Gmail, any email app, WhatsApp, copy the times, and copy a link to the slot.
+other apps, Gmail, WhatsApp, copy the times, and copy a link to the slot.
 
 | Address | What it is |
 | --- | --- |
@@ -231,7 +233,10 @@ and publish date; `Page.held_reason` says why.
   visitor to the Mumbai page. `HOLD_SAME_ZONE_TWINS=false` switches this rule off.
 
 City pages link to their live pairs from either side, so /time/tokyo/ links to
-/london-to-tokyo/. Staff still preview a held page at its own address.
+/london-to-tokyo/. They also link (at most 6 of each, live pages only) to the cities that keep
+the same time (/time/toronto/ to /time/new-york/) and to the zone pairs of the abbreviations
+whose main meaning is the city's zone (/time/new-york/ to /est-to-ist/). Staff still preview a
+held page at its own address.
 
 ```sh
 docker compose run --rm web python manage.py hold_pages --dry-run   # list what would be held, and what each repeats
@@ -303,7 +308,7 @@ Done once, in order. Steps 1 to 4 are done for www.worldtimetally.com (December 
 **1. Cloudflare** (dashboard for worldtimetally.com)
 
 1. SSL/TLS, Overview: encryption mode **Full (strict)**.
-2. SSL/TLS, Edge Certificates: **Always Use HTTPS** on. Leave HSTS off there (Django sends it).
+2. SSL/TLS, Edge Certificates: **Always Use HTTPS** on (see step 7). Leave HSTS off there (Django sends it).
 3. SSL/TLS, Origin Server: **Create Certificate**, RSA, hostnames `worldtimetally.com` and
    `*.worldtimetally.com`, 15 years. Keep the certificate and the private key (the key is
    shown only once).
@@ -312,6 +317,23 @@ Done once, in order. Steps 1 to 4 are done for www.worldtimetally.com (December 
 5. Leave **Rocket Loader** off, add no rule that caches HTML, leave **Bot Fight Mode** off,
    never set the AI crawler "Training" category to Block (it also catches Googlebot and
    Bingbot), and leave Cloudflare's managed robots.txt off (the site makes its own).
+6. Scrape Shield, **Email Address Obfuscation**: it rewrites email links in the HTML into
+   links to `/cdn-cgi/l/email-protection`, which Googlebot crawls and gets 404. No page has an
+   email link today (the planner's Email button was removed in December 2026). If you set
+   `CONTACT_EMAIL`, the Contact and About pages get one: turn this setting off then.
+7. Rules, **Redirect Rules**: send the bare domain to `www` in one step. Without this,
+   http://worldtimetally.com/ takes two redirects (Cloudflare's Always Use HTTPS first, then
+   Caddy). Create rule: name `Bare domain to www`; custom filter expression
+   `(http.host eq "worldtimetally.com")`; then type **Dynamic**, expression
+   `concat("https://www.worldtimetally.com", http.request.uri.path)`, status **301**,
+   **Preserve query string** ticked; Deploy. Test with
+   `curl -sI http://worldtimetally.com/time/london/` (in PowerShell, `curl.exe`): one 301 whose
+   `Location` starts with `https://www.`.
+   If it still takes two hops, turn **Always Use HTTPS** off (SSL/TLS, Edge Certificates) and
+   add a second rule straight away, so plain http is still upgraded: name `www http to https`,
+   expression `(http.host eq "www.worldtimetally.com" and not ssl)`, the same dynamic target,
+   301 and query string. Then each of http and https, with and without `www`, should take at
+   most one 301 to `https://www.worldtimetally.com/`.
 
 **2. DigitalOcean Droplet**: Ubuntu LTS, 2 GB / 1 CPU, your SSH key, Monitoring ticked.
 

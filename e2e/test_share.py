@@ -71,8 +71,6 @@ def test_every_share_action_builds_the_right_link(page, base_url, errors):
     gmail = query(links["gmail"])
     assert links["gmail"].startswith("https://mail.google.com/mail/?view=cm&fs=1&")
     assert (gmail["su"], gmail["body"]) == ("Team sync", body)
-    assert links["email"].startswith("mailto:?subject=Team%20sync&body=")
-    assert query(links["email"].replace("mailto:", "x://y/"))["body"] == body
     assert links["whatsapp"].startswith("https://wa.me/?text=")
     assert query(links["whatsapp"])["text"] == f"Team sync\n\n{body}"
     assert errors == []
@@ -292,7 +290,7 @@ def test_share_links_above_the_grid_match_the_panel(page):
         a.get_attribute("data-share"): a.get_attribute("href")
         for a in page.locator("#pl-topshare a[data-share]").all()
     }
-    assert list(top) == ["google", "outlook", "outlook_work", "ics", "gmail", "email", "whatsapp"]
+    assert list(top) == ["google", "outlook", "outlook_work", "ics", "gmail", "whatsapp"]
     panel = share_hrefs(page)
     assert all(top[k] == panel[k] for k in top)
     assert "T09:00Z" in query(top["ics"])["start"]  # 14:00 in Karachi

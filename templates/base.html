@@ -23,6 +23,8 @@
   <title>{% block title %}{{ SITE_NAME }}{% endblock %}</title>
   {% endif %}
   {% block meta %}{% endblock %}
+  <link rel="icon" href="/favicon.ico" sizes="48x48">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <meta name="color-scheme" content="light dark">
   <meta name="data-version" content="{{ DATA_VERSION }}">
   <script src="{% static 'js/theme.js' %}"></script>

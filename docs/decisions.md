@@ -654,3 +654,45 @@ before it was built.
   /time/hong-kong/ and /time/lahore/ have no live pair on either side.
 - **No "Swap" button** on pair pages for now: optional in seo.md, left for later.
 - The test databases (unit and e2e) now run `hold_pages` after wave 1, as production does.
+
+### Fix 4: no Email share button
+
+- **The planner's Email button is removed** (Asfand, 10 December 2026). In the server's HTML
+  it was `href="mailto:"` until the script filled in the message; Cloudflare's Email Address
+  Obfuscation rewrote that into a link to `/cdn-cgi/l/email-protection`, which does not
+  exist on the site. Every planner page linked to it twice and Googlebot got 404.
+- Removing only the address (the script would still set it) or turning off the Cloudflare
+  setting would also have worked; Asfand chose a simpler share bar. Gmail, WhatsApp and
+  "Copy times" remain for sending the times. The `email` link left `share.js` with it.
+- A test checks that no live page or shared-slot page has `href="mailto:"` or an Email
+  button. README's Cloudflare steps say to turn off the obfuscation if `CONTACT_EMAIL` is set.
+
+### Fix 5: a site icon
+
+- **The header logo as the icon** (`.mark`: night-blue rounded square, lilac and gold
+  circles). Googlebot asked for `/favicon.ico` and got 404, and Google shows a site icon
+  beside each result.
+- **`favicon.ico` holds 48 x 48 and 32 x 32 PNG images** (Google asks for a multiple of
+  48 px), and `favicon.svg` stays sharp at any size; `templates/base.html` links both.
+  `scripts/favicon.py` (`make favicon`) draws them with the e2e image's Chromium and packs
+  the .ico with the standard library: no new dependency.
+- **Served by WhiteNoise from `static/root/`** (`WHITENOISE_ROOT`, new), at the site root.
+  WhiteNoise's default cache time for these files (60 seconds) is kept: a longer one would
+  need `WHITENOISE_MAX_AGE`, which changes every file that is not renamed by version. The
+  Content Security Policy already allows images from the site itself.
+
+### Fix 8: more links from city pages
+
+- **Two new lists in each city page's "Compare" section**, at most 6 links each, live pages
+  only, in priority order. /time/abu-dhabi/ and /time/seattle/ linked to only 7 indexable
+  pages, no city page linked to a zone pair, and since fix 2 /time/toronto/,
+  /time/hong-kong/ and /time/lahore/ had no pair links.
+- **Cities with the same time** uses the clock comparison of fix 1 (`Clocks`), not zone
+  names: /time/toronto/ links to /time/new-york/, /time/hong-kong/ to /time/singapore/.
+- **Time zone converters: abbreviations whose main meaning (`ZoneAbbreviation.is_primary`)
+  has the city's zone.** Not the abbreviation the city shows now: Manila's is "PST"
+  (Philippine Standard Time) and Shanghai's "CST" (China Standard Time), which would link
+  them to /pst-to-ist/ and /cst-to-ist/ (US Pacific and US Central time); and London shows
+  BST in summer, so its GMT links would vanish half the year. Accepted limit: a city whose
+  zone keeps the same time under another name (Toronto, Paris) gets no converter links.
+  Shared meanings (AST, Arabia and Atlantic) are not counted; no AST page is live.

@@ -58,7 +58,6 @@ export function shareLinks({ title, start, end, body, full, icsUrl }) {
     outlook_work: outlook("outlook.office.com"),
     ics: icsUrl,
     gmail: `https://mail.google.com/mail/?view=cm&fs=1&su=${enc(t)}&body=${enc(body)}`,
-    email: `mailto:?subject=${enc(t)}&body=${enc(body)}`,
     whatsapp: `https://wa.me/?text=${enc(full)}`,
   };
 }
