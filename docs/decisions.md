@@ -666,3 +666,17 @@ before it was built.
   "Copy times" remain for sending the times. The `email` link left `share.js` with it.
 - A test checks that no live page or shared-slot page has `href="mailto:"` or an Email
   button. README's Cloudflare steps say to turn off the obfuscation if `CONTACT_EMAIL` is set.
+
+### Fix 5: a site icon
+
+- **The header logo as the icon** (`.mark`: night-blue rounded square, lilac and gold
+  circles). Googlebot asked for `/favicon.ico` and got 404, and Google shows a site icon
+  beside each result.
+- **`favicon.ico` holds 48 x 48 and 32 x 32 PNG images** (Google asks for a multiple of
+  48 px), and `favicon.svg` stays sharp at any size; `templates/base.html` links both.
+  `scripts/favicon.py` (`make favicon`) draws them with the e2e image's Chromium and packs
+  the .ico with the standard library: no new dependency.
+- **Served by WhiteNoise from `static/root/`** (`WHITENOISE_ROOT`, new), at the site root.
+  WhiteNoise's default cache time for these files (60 seconds) is kept: a longer one would
+  need `WHITENOISE_MAX_AGE`, which changes every file that is not renamed by version. The
+  Content Security Policy already allows images from the site itself.

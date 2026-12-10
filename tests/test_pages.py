@@ -397,3 +397,28 @@ def test_no_page_has_an_email_share_button_or_an_empty_email_link(client):
         assert 'href="mailto:"' not in html, url
         assert 'data-share="email"' not in html, url
     assert 'data-share="gmail"' in html  # the other send buttons stay
+
+
+# ---------------------------------------------------- seo.md fix 5: the site icon
+
+
+@pytest.mark.parametrize(
+    "url,content_type", [("/favicon.ico", "image/"), ("/favicon.svg", "image/svg+xml")]
+)
+def test_the_site_icon_is_served_at_the_root(client, url, content_type):
+    response = client.get(url)
+    assert response.status_code == 200
+    assert response["Content-Type"].startswith(content_type)
+    body = b"".join(response.streaming_content) if response.streaming else response.content
+    if url.endswith(".ico"):
+        # An icon file (type 1) holding 2 images: 48 and 32 px.
+        assert body[:6] == b"\x00\x00\x01\x00\x02\x00"
+        assert (body[6], body[22]) == (48, 32)
+
+
+@pytest.mark.parametrize("url", ["/", "/time/london/", "/london-to-new-york/", "/pst-to-ist/"])
+def test_every_page_links_the_site_icon(client, url):
+    html = html_of(client, url)
+    assert '<link rel="icon" href="/favicon.ico" sizes="48x48">' in html
+    assert '<link rel="icon" href="/favicon.svg" type="image/svg+xml">' in html
+    assert client.get("/no-such-page/").content.decode().count('rel="icon"') == 2

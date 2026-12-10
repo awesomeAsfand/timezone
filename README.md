@@ -61,6 +61,7 @@ Settings come from `.env.example`. To change one locally, copy it to `.env` and 
 | `make check-search` | `docker compose run --rm web python manage.py check_search` | After a full import: check that 37 known searches rank the right city first |
 | `make e2e` | `docker compose --profile e2e run --rm --build e2e pytest e2e -p no:cacheprovider` | Browser tests in a headless Chromium (the first run builds the image, a few minutes) |
 | `make og-images` | `docker compose --profile e2e run --rm --no-deps e2e python scripts/og_images.py` | Redraw the social preview images in `static/og/` |
+| `make favicon` | `docker compose --profile e2e run --rm --no-deps e2e python scripts/favicon.py` | Redraw the site icon (`/favicon.ico`, `/favicon.svg`) in `static/root/` from the header logo |
 
 To wipe the local database and start fresh: `docker compose down -v`, then `make up`.
 
@@ -100,7 +101,8 @@ static/js/clock.js live clocks on city and pair pages and in the widget
 static/js/consent.js GA4 behind the cookie banner (only when GA4_MEASUREMENT_ID is set)
 static/js/widget.js the widget builder on /widget/
 static/og/         social preview images, one per page type (make og-images)
-scripts/           server scripts (provision, deploy, restore, ...) and og_images.py
+static/root/       files served at the site root: favicon.ico and favicon.svg (make favicon)
+scripts/           server scripts (provision, deploy, restore, ...), og_images.py and favicon.py
 deploy/            production: Caddy settings, the backup image, the settings template
 static/            static files (built CSS is not committed)
 tests/             pytest tests; tests/fixtures/time_cases.json is shared with the planner
