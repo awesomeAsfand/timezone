@@ -1,6 +1,6 @@
 # Runtime dependencies. Every package needs a one-line reason in docs/decisions.md.
 Django==5.2.20
-psycopg[binary]==3.3.9
+psycopg[binary]==3.3.10
 dj-database-url==3.1.2
 redis==8.2.0
 gunicorn==27.0.1
