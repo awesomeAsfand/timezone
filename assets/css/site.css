@@ -326,9 +326,8 @@ body { min-height: 100vh; background: var(--page); color: var(--ink); -webkit-fo
 
   /* --- city settings */
   /* margin: auto puts the modal back in the middle; Tailwind's reset removes it. */
-  & dialog { margin: auto; border: 1px solid var(--line); border-radius: 16px; padding: 22px; background: var(--bg); color: var(--ink); width: min(440px, calc(100vw - 32px)); }
-  & dialog::backdrop { background: rgb(15 17 36 / 0.55); }
-  & .dl { display: grid; gap: 16px; }
+  & .dl { display: grid; gap: 16px; padding: 22px; }
+  & .dl-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; margin: -8px -12px 0 0; }
   & .dl h2 { font-size: 26px; }
   & .acts { display: flex; flex-wrap: wrap; gap: 8px; }
   & .btn.pri { background: var(--ink); color: var(--bg); border-color: var(--ink); }
@@ -341,30 +340,209 @@ body { min-height: 100vh; background: var(--page); color: var(--ink); -webkit-fo
   & .wkd button[aria-pressed="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
   & #pl-wnote { margin: 8px 0 0; }
 
+  & .gbar, & .pbar, & .nm .st { display: none; }
+  @media (min-width: 601px) {
+    & .days button:nth-child(n + 8) { display: none; }
+    & .dl-head .x { display: none; }  /* the dialog has Done; the × is for the phone sheet */
+  }
+
   @media (max-width: 860px) {
     & .two { grid-template-columns: minmax(0, 1fr); }
     & .gtop { grid-template-columns: minmax(0, 1fr); }
     & .gcorner { border-right: 0; border-bottom: 1px solid var(--line); flex-direction: row; gap: 8px; }
   }
+  /* --- phones (600px and narrower): an app layout, not the desktop page made smaller
+     (Phone Layout 3a, Asfand, December 2026). One box for cities and typed times, two weeks of
+     day pills, the grid in its own card with a toolbar (clock format, day, Now, Best), the
+     Fit row pinned on top, and the slot in a bar fixed to the bottom with a share sheet. */
   @media (max-width: 600px) {
-    & .gridcard { --lw: 118px; }
-    & .gin { grid-template-columns: minmax(0, 1fr); row-gap: 8px; }
+    & .band { padding: 8px 12px; }
+    & .hero { padding-top: 14px; padding-bottom: 0; }
+    & .hero h1 { font-size: 19px; letter-spacing: -0.015em; color: var(--ink); }
+    & .hero p { display: none; }  /* the how-to below the planner says the same */
+    & .gb, & .gb.bare { padding-top: 8px; }
+    & .stack { gap: 10px; }
+    & #pl-topshare, & .slotp, & .lg .lg-help { display: none; }
+
+    /* The grid card opens up: the box and the day pills sit on the page, and the toolbar and
+       the grid make the card. */
+    & .gridcard { --lw: 136px; display: flex; flex-direction: column; gap: 10px; background: none; border: 0; border-radius: 0; }
+    & .gin { display: block; padding: 0; border: 0; background: none; border-radius: 0; }
+    & .gin .field { min-height: 46px; padding: 0 12px; border-style: solid; border-radius: 12px; }
     & .field input { font-size: 16px; }  /* below 16px, iPhones zoom the page into the box */
-    & .ra { display: none; }  /* no room beside the name: the city's dialog has both buttons */
-    & .sb-acts { margin-left: 0; }
-    & .nm, & .lab.hd0 { padding: 6px 8px; }
-    & .nm .nl { flex-wrap: wrap; gap: 2px 6px; }
-    & .gdays { flex-wrap: wrap; }
-    & .days { order: -1; flex: 1 0 100%; }
+    & .ask { display: none; }
+    & .sug [role="option"] b { font-weight: 600; }
+    & .gtop { display: block; border: 0; }
+    & .gcorner, & #pl-prev, & #pl-next { display: none; }
+    & .gdays { padding: 0; gap: 6px; }
+    & .days { flex: 1; gap: 6px; padding: 0; margin-left: -12px; padding-left: 12px; scrollbar-width: none; }
+    & .days::-webkit-scrollbar { display: none; }
+    & .days button { flex: none; flex-direction: row; gap: 7px; min-height: 44px; padding: 0 13px; border-radius: 22px; }
+    & .days button[aria-pressed="true"] { background: light-dark(#1f2160, #c9c6ff); border-color: light-dark(#1f2160, #c9c6ff); color: light-dark(#fff, #141726); }
+    & .days button[aria-pressed="true"] small { color: inherit; opacity: 0.85; }
+    & .days button[aria-pressed="true"] .tdot { background: light-dark(#ffc83d, #c8341a); }
+    & .dpick { width: 44px; padding: 0; border-radius: 22px; }
+    & .dpt { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+    & .gbar { display: flex; align-items: center; gap: 6px; padding: 6px 6px 6px 8px; background: var(--card); border: 1px solid var(--line); border-bottom-color: var(--soft); border-radius: 14px 14px 0 0; }
+    & .gbar .seg { padding: 2px; }
+    & .gbar .seg button { min-height: 36px; padding: 0 8px; font-size: 12.5px; }
+    & .gdate { flex: 1; min-width: 0; padding-left: 4px; font: 700 15px/1.2 var(--display); overflow: hidden; text-overflow: ellipsis; }
+    & .gbtn { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 12px; border: 1px solid var(--line); border-radius: 18px; background: var(--card); color: var(--ink); font-size: 12.5px; font-weight: 600; white-space: nowrap; cursor: pointer; }
+    & .gbtn i { width: 7px; height: 7px; border-radius: 50%; background: var(--acc); }
+    & .gbtn.best { border-color: var(--work); background: var(--work); color: #3b2a00; }
+    & .gbtn:disabled { opacity: 0.5; cursor: default; }
+
+    /* The grid: 38px hours, the city names pinned on the left and the Fit row on top. A swipe
+       stops on a whole hour; the fade on the right says there is more. */
+    & .scw { position: relative; }
+    & .scw::after { content: ""; position: absolute; top: 1px; right: 1px; bottom: 1px; width: 22px; border-radius: 0 0 13px 0; background: linear-gradient(90deg, transparent, var(--card)); pointer-events: none; z-index: 5; }
+    & .sc { max-height: min(64vh, 620px); background: var(--card); border: 1px solid var(--line); border-top: 0; border-radius: 0 0 14px 14px; scroll-snap-type: x proximity; scroll-padding-left: var(--lw); overscroll-behavior-x: contain; scrollbar-width: none; }
+    & .sc::-webkit-scrollbar { display: none; }
+    & .g { grid-template-columns: var(--lw) repeat(24, 38px); min-width: calc(var(--lw) + 912px); }
+    & .f { position: sticky; top: 0; z-index: 3; height: 34px; font-size: 11px; scroll-snap-align: start; }
+    & .f > span[aria-hidden] { padding-bottom: 4px; }
+    & .f.on::after { content: ""; position: absolute; left: 4px; right: 4px; top: 3px; height: 3px; border-radius: 2px; background: var(--acc); }
+    & .lab.hd0 { position: sticky; top: 0; z-index: 4; padding: 4px 10px; font-size: 12px; line-height: 1.15; }
+    & .lab.hd0 .sub { font-size: 10.5px; }
+    & .rw:nth-child(2) > .lab { background: light-dark(#eef0f6, #1a1e3b); }
+    /* Name over two lines at most, then its time in the slot and its gap to home. */
+    & .nm { display: flex; flex-flow: row wrap; justify-content: flex-start; align-content: center; align-items: center; gap: 2px 5px; padding: 4px 2px 4px 10px; }
+    & .nm .nl { display: contents; }
+    & .nm b { flex: 1 0 100%; font-size: 13.5px; line-height: 1.2; white-space: normal; overflow-wrap: break-word; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
+    & .nm .nw { display: none; }
+    & .nm .st { display: block; order: 1; font-size: 12px; color: var(--ink2); font-weight: 600; }
+    & .nm .pill { order: 2; font-size: 10.5px; padding: 0 5px; }
+    & .ra { gap: 4px; padding-right: 4px; }
+    & .ra-b { width: 26px; height: 26px; }
+    & .c { padding: 10px 1px 3px; }
+    & .c .v { height: 44px; border-radius: 6px; }
+    & .c .v b { font-size: 13.5px; }
+    & .c .v span { font-size: 10px; }
+    & .dtag { font-size: 9.5px; padding: 2px 4px; border-radius: 4px; }
+    & .sel { border-width: 2.5px; border-radius: 8px; box-shadow: 0 0 0 3px rgb(255 79 43 / 0.15); }
+
+    & .lg { gap: 4px 12px; font-size: 11.5px; }
+    & .lg i { width: 12px; height: 10px; border-radius: 3px; }
+    & .lg li:has(.w) { order: -1; }
+
+    & .pb { padding-top: 4px; }
+    & .two, & .col { gap: 10px; }
+    & .bestp, & .facts { padding: 14px 16px; border-radius: 14px; }
+    & .card h2 { font-size: 18px; }
+    & .bt { padding: 10px 12px; }
+    & .bt b { font-size: 17px; }
     & .tl th { padding-left: 16px; }
     & .tl td:last-child { padding-right: 16px; }
     & .tl td.num { white-space: normal; }
     & .tl .dd { display: block; margin: 0; }
-    & .sp-head, & .share, & .bestp, & .facts { padding-left: 16px; padding-right: 16px; }
+
+    /* The bar at the bottom: on while the grid is in view (main.js), off while typing. */
+    & .pbar { display: flex; align-items: center; gap: 8px; position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; padding: 10px 12px calc(10px + env(safe-area-inset-bottom, 0px)); background: var(--card); border-top: 1px solid var(--line); box-shadow: 0 -6px 20px rgb(20 23 38 / 0.1); transform: translateY(110%); visibility: hidden; transition: transform 0.2s ease, visibility 0s linear 0.2s; }
+    &.bar-on:not(.typing) .pbar { transform: none; visibility: visible; transition: transform 0.2s ease; }
+    & .pb-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+    & .pb-info b { font: 700 14.5px/1.2 var(--display); overflow: hidden; text-overflow: ellipsis; }
+    & .pb-sub { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 11.5px; color: var(--mute); white-space: nowrap; overflow: hidden; }
+    & .pb-sub .fitpill { font-size: 11.5px; padding: 1px 8px; }
+    & .pb-len { flex: none; display: flex; align-items: center; height: 44px; border: 1px solid var(--line); border-radius: 12px; }
+    & .pb-len button { width: 36px; height: 42px; border: 0; background: none; color: var(--ink); font-size: 18px; cursor: pointer; border-radius: 11px; }
+    & .pb-len b { min-width: 28px; text-align: center; font-size: 12.5px; }
+    & .pb-share { flex: none; display: grid; place-items: center; width: 48px; height: 44px; border: 0; border-radius: 12px; background: light-dark(#1f2160, #c9c6ff); color: light-dark(#fff, #141726); cursor: pointer; }
+
+    /* The city settings as a sheet. */
+    & .dl { padding: 2px 16px 20px; gap: 14px; }
+    & .dl h2 { font-size: 20px; }
+    & .acts { display: grid; grid-template-columns: 1fr 1fr; }
+    & .wkd { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+    & .wkd button { min-width: 0; }
+    & .hrs select { flex: 1; }
   }
+  @media (max-width: 370px) {
+    & .bn { display: none; }  /* "Best", without its count, on the narrowest phones */
+  }
+
+  /* The share sheet (phones). */
+  & .sh-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; padding: 6px 8px 0 16px; }
+  & .sh-head h2 { font-size: 19px; }
+  & .sh-head p { margin: 4px 0 0; }
+  & #pl-shs .share { padding: 12px 16px 20px; background: none; border: 0; }
+  & #pl-shs .ib { padding: 0 12px; border-color: var(--line); }
+  & .ibt { font-size: 13.5px; }
+  & .ib.flash .ibt { display: none; }
+}
+
+/* --- sheets: the menu, the share sheet and the city settings (static/js/sheet.js). A box in
+   the middle of a wide screen; on a phone, a panel that slides up from the bottom, with a
+   handle that closes it when dragged down. */
+dialog.sheet { margin: auto; padding: 0; border: 1px solid var(--line); border-radius: 16px; background: var(--card); color: var(--ink); width: min(440px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); overflow: auto; overscroll-behavior: contain; }
+dialog.sheet::backdrop { background: rgb(15 17 36 / 0.55); }
+.sheet .grab { display: none; }
+.x { flex: none; width: 44px; height: 44px; border: 0; border-radius: 10px; background: none; color: var(--ink); font-size: 24px; line-height: 1; cursor: pointer; }
+.x:hover { background: var(--soft); }
+@keyframes sheet-up { from { transform: translateY(100%); } }
+@media (max-width: 600px) {
+  dialog.sheet { margin: auto 0 0; width: 100%; max-width: 100%; max-height: 88dvh; border-width: 1px 0 0; border-radius: 20px 20px 0 0; padding-bottom: env(safe-area-inset-bottom, 0px); transition: transform 0.2s ease; }
+  dialog.sheet[open] { animation: sheet-up 0.22s ease-out; }
+  .sheet .grab { display: flex; justify-content: center; align-items: center; height: 26px; touch-action: none; cursor: grab; }
+  .sheet .grab i { width: 40px; height: 5px; border-radius: 3px; background: var(--soft); }
+}
+
+/* The menu sheet: search, the page links and the theme switch. */
+.mn-head { display: flex; justify-content: space-between; align-items: center; padding: 4px 8px 0 18px; }
+.mn-head h2 { margin: 0; font: 700 19px/1.2 var(--display); }
+.menu .site-search { margin: 8px 16px 4px; min-height: 48px; }
+.mn-links { margin: 0; padding: 4px 8px; list-style: none; }
+.mn-links a { display: flex; align-items: center; min-height: 48px; padding: 0 10px; border-radius: 10px; color: var(--ink); font-size: 16px; font-weight: 500; text-decoration: none; }
+.mn-links a[aria-current="page"] { color: var(--navy); background: light-dark(#eef0fa, #22264a); font-weight: 600; }
+.menu .theme-sw { margin: 4px 16px 20px; }
+.menu .theme-sw button { flex: 1; justify-content: center; }
+.menu :focus-visible { outline: 3px solid var(--acc); outline-offset: 2px; }
+
+/* The home page's how-to: a plain section on wide screens, a bar that opens on phones. */
+.use summary { list-style: none; }
+.use summary::-webkit-details-marker { display: none; }
+.use .chev { display: none; }
+@media (min-width: 601px) { .use summary { pointer-events: none; } }
+
+/* Phones: a slim header that stays at the top, with search and the menu behind two icons;
+   taps darken a control instead of the hover styles. */
+.hd-acts { display: none; }
+@media (max-width: 600px) {
+  .site-hd { position: sticky; top: 0; }
+  .site-hd nav { flex-wrap: nowrap; min-height: 52px; padding: 4px 6px 4px 14px; gap: 4px; }
+  .brand { flex: 1; min-width: 0; gap: 8px; }
+  .brand b { font-size: 16.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .mark { width: 26px; height: 26px; border-radius: 8px; }
+  .mark i { top: 7px; width: 12px; height: 12px; }
+  .mark i:first-child { left: 5px; }
+  .mark i:last-child { left: 10px; }
+  .site-hd .nav-links, .site-hd .site-search, .site-hd .theme-sw { display: none; }
+  .hd-acts { display: flex; gap: 2px; flex: none; }
+  .hd-ib { display: grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 10px; background: none; color: var(--ink); cursor: pointer; }
+  .site-ft { margin-top: 32px; }
+
+  .home-use { padding: 12px 12px 0; }
+  .use { border: 1px solid var(--line); border-radius: 14px; background: var(--card); }
+  .use summary { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 4px 16px; cursor: pointer; border-radius: 14px; }
+  .use summary h2 { margin: 0; font: 700 16px/1.2 var(--display); }
+  .use .chev { display: block; margin-left: auto; flex: none; color: var(--mute); transition: transform 0.15s; }
+  .use[open] .chev { transform: rotate(180deg); }
+  .use summary:focus-visible { outline: 3px solid var(--acc); outline-offset: -3px; }
+  .use > ol { margin: 0 16px 0 0; font-size: 14.5px; }
+  .use > p { margin: 10px 16px 16px; font-size: 14.5px; }
+  .lcards { padding: 10px 12px 0; gap: 10px; }
+  .lcard summary { min-height: 52px; padding: 4px 16px; }
+  .lcard h2 { font-size: 16px; }
+  .lcard .grp { padding: 4px 16px 14px; }
+  .page-end { padding: 16px 12px 0; }
+}
+@media (hover: none) {
+  body { -webkit-tap-highlight-color: transparent; }
+  .pl button:active, .pl .btn:active, .hd-ib:active, .x:active, .mn-links a:active, .pl .ib:active { filter: brightness(0.9); }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .pl *, .pl *::before, .pl *::after { animation: none !important; transition: none !important; }
+  dialog.sheet, dialog.sheet[open], .use .chev { animation: none; transition: none; }
   .lcard .chev { transition: none; }
 }

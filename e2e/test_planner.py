@@ -396,12 +396,6 @@ def test_make_home_and_remove_beside_each_city_name(page):
     expect(page.locator("#pl-grid .ra")).to_have_count(0)  # the last city stays
 
 
-def test_row_buttons_give_way_to_the_dialog_on_a_phone(page):
-    page.set_viewport_size({"width": 375, "height": 800})
-    open_planner(page, "london,tokyo")
-    expect(page.locator("#pl-grid .ra").first).to_be_hidden()
-
-
 def test_input_row_sits_in_the_grid_card(page):
     open_planner(page, "london,new-york")
     row = page.locator(".gridcard .gin")
@@ -425,3 +419,197 @@ def test_city_suggestions_are_not_cut_off_by_the_grid_card(page):
         [box["x"] + box["width"] / 2, box["y"] + box["height"] / 2],
     )
     assert hit
+
+
+# --------------------------------------------------------------- the phone layout
+# Phones (600px and narrower) get an app layout: one box, two weeks of day pills, a toolbar
+# above the grid, the slot in a bar at the bottom and sheets for sharing, cities and the menu.
+
+
+@pytest.fixture
+def phone(browser, base_url):
+    context = browser.new_context(
+        base_url=base_url, viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True
+    )
+    page = context.new_page()
+    yield page
+    context.close()
+
+
+def test_phone_layout_swaps_the_desktop_parts(phone):
+    phone.clock.install(time="2026-12-08T06:00:00Z")  # a Tuesday
+    open_planner(phone, "london,new-york")
+    for sel in [
+        "#pl-topshare",
+        ".slotp",
+        "#pl-askf",
+        "#pl-prev",
+        "#pl-next",
+        ".site-hd .nav-links",
+        "#site-q",
+    ]:
+        expect(phone.locator(sel)).to_be_hidden()
+    for sel in [".gbar", "#pl-bar", ".hd-acts", "#pl-grid .ra"]:
+        expect(phone.locator(sel).first).to_be_visible()
+    expect(phone.locator(".hero h1")).to_be_visible()  # the h1 stays, only smaller
+    expect(phone.locator("#pl-days button")).to_have_count(14)
+    expect(phone.locator("#pl-days button").nth(13)).to_be_attached()
+    expect(phone.locator("#pl-gdate")).to_have_text("Tue 8 Dec")
+    # Each name shows the city's time in the slot; the Best button its overlap.
+    expect(phone.locator("#pl-grid .nm .st").first).to_be_visible()
+    expect(phone.locator("#pl-gbest")).to_have_text("Best · 2/2")
+
+
+def test_wide_screens_show_one_week_and_no_phone_parts(page):
+    open_planner(page, "london,new-york")
+    visible = page.locator("#pl-days button:visible")
+    expect(visible).to_have_count(7)
+    for sel in [".gbar", "#pl-bar", ".hd-acts", "#pl-grid .nm .st"]:
+        expect(page.locator(sel).first).to_be_hidden()
+
+
+def test_phone_tap_moves_the_slot_and_the_bar_sets_its_length(phone):
+    phone.clock.install(time="2026-12-08T06:00:00Z")
+    open_planner(phone, "london,new-york")
+    bar = phone.locator("#pl-bar")
+    expect(bar).to_be_visible()
+    bar.locator('[data-len="1"]').tap()
+    bar.locator('[data-len="1"]').tap()
+    expect(phone.locator("#pl-blen")).to_have_text("3 h")
+    phone.locator('#pl-grid .c[data-r="1"][data-i="10"]').tap()  # 10 am in London
+    expect(phone.locator("#pl-blen")).to_have_text("3 h")  # a tap keeps the length
+    expect(phone.locator("#pl-btitle")).to_have_text("Tue 8 Dec · 10 am – 1 pm")
+    expect(phone.locator('#pl-grid [role=gridcell][aria-selected="true"]')).to_have_count(2 * 3)
+    expect(phone.locator("#pl-grid .nm .st").nth(1)).to_have_text("5 am")  # New York
+    bar.locator('[data-len="-1"]').tap()
+    expect(phone.locator("#pl-blen")).to_have_text("2 h")
+    phone.locator("#pl-gbest").tap()
+    expect(phone.locator("#pl-bfit")).to_have_text("Everyone working")
+    phone.locator(
+        '#pl-grid .c[data-r="1"][data-i="22"]'
+    ).tap()  # near the end: stays inside the day
+    expect(phone.locator('#pl-grid .c[data-r="1"][aria-selected="true"]').last).to_have_attribute(
+        "data-i", "23"
+    )
+
+
+def test_phone_bar_steps_aside_below_the_planner(phone):
+    open_planner(phone, "london,new-york")
+    expect(phone.locator("#planner")).to_have_class(re.compile(r"\bbar-on\b"))
+    phone.locator(".site-ft").scroll_into_view_if_needed()
+    expect(phone.locator("#planner")).not_to_have_class(re.compile(r"\bbar-on\b"))
+    expect(phone.locator("#pl-bar")).to_be_hidden()
+
+
+def test_phone_box_converts_a_typed_time(phone):
+    open_planner(phone, "london,dubai")
+    phone.fill("#pl-addq", "3pm Dubai tomorrow")
+    option = phone.locator("#pl-sug [role=option]")
+    expect(option).to_have_count(1)
+    expect(option).to_contain_text("Convert")
+    phone.press("#pl-addq", "Enter")
+    expect(phone.locator("#pl-res")).to_contain_text("3:00 pm Dubai")
+    expect(phone.locator("#pl-addq")).to_have_value("")
+    phone.fill("#pl-addq", "tokyo")  # a city still searches
+    expect(phone.locator("#pl-sug [role=option]").first).to_contain_text("Tokyo")
+
+
+def test_phone_clock_switch_in_the_toolbar(phone):
+    open_planner(phone, "london")
+    phone.locator('.gbar [data-fmt="24"]').tap()
+    expect(phone.locator('.gbar [data-fmt="24"]')).to_have_attribute("aria-pressed", "true")
+    expect(phone.locator("#pl-f24")).to_have_attribute("aria-pressed", "true")
+    expect(phone.locator("#pl-grid .nm .st").first).to_have_text(re.compile(r"^\d\d:\d\d$"))
+
+
+def test_phone_now_goes_to_today_and_the_current_hour(phone):
+    phone.clock.install(time="2026-12-08T13:20:00Z")
+    open_planner(phone, "london")
+    phone.locator("#pl-days button").nth(3).tap()
+    expect(phone.locator("#pl-gdate")).to_have_text("Fri 11 Dec")
+    phone.locator("#pl-now").tap()
+    expect(phone.locator("#pl-gdate")).to_have_text("Tue 8 Dec")
+    expect(phone.locator('#pl-grid .c[data-r="1"][data-i="13"]')).to_have_attribute(
+        "aria-selected", "true"
+    )
+
+
+def test_phone_share_sheet(phone, errors):
+    open_planner(phone, "london,new-york")
+    phone.locator("#pl-bar .pb-share").tap()
+    sheet = phone.locator("#pl-shs")
+    expect(sheet).to_be_visible()
+    expect(sheet.locator("a[data-share=google]")).to_have_attribute(
+        "href", re.compile(r"^https://calendar\.google\.com/.+")
+    )
+    expect(sheet.get_by_role("link", name="WhatsApp")).to_be_visible()
+    expect(sheet.locator("[data-share=email]")).to_have_count(0)  # no Email (Fix 4)
+    sheet.locator("#pl-title2").fill("Standup")
+    expect(phone.locator("#pl-title")).to_have_value("Standup")
+    expect(sheet.locator("a[data-share=google]")).to_have_attribute("href", re.compile(r"Standup"))
+    sheet.get_by_role("button", name="Close").tap()
+    expect(sheet).to_be_hidden()
+    assert errors == []
+
+
+def test_phone_city_sheet_closes_by_dragging_its_handle(phone):
+    open_planner(phone, "london,tokyo")
+    phone.locator("#pl-grid .nm").nth(1).tap()
+    dlg = phone.locator("#pl-dlg")
+    expect(dlg).to_be_visible()
+    phone.wait_for_timeout(400)  # let it finish sliding up
+    box = dlg.locator(".grab").bounding_box()
+    x, y = box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
+    phone.mouse.move(x, y)
+    phone.mouse.down()
+    phone.mouse.move(x, y + 150, steps=5)
+    phone.mouse.up()
+    expect(dlg).to_be_hidden()
+
+
+def test_phone_menu_sheet(phone):
+    open_planner(phone, "london")
+    phone.get_by_role("button", name="Menu").tap()
+    menu = phone.locator("#menu")
+    expect(menu).to_be_visible()
+    expect(menu.get_by_role("link", name="How it works")).to_be_visible()
+    menu.locator('[data-theme-set="dark"]').tap()
+    expect(phone.locator("html")).to_have_attribute("data-theme", "dark")
+    expect(phone.locator('#theme-toggle [data-theme-set="dark"]')).to_have_attribute(
+        "aria-pressed", "true"
+    )
+    menu.get_by_role("button", name="Close").tap()
+    expect(menu).to_be_hidden()
+    phone.get_by_role("button", name="Find a city").tap()
+    expect(phone.locator("#menu-q")).to_be_focused()
+
+
+def test_phone_how_to_starts_closed(phone, page):
+    open_planner(phone)
+    expect(phone.locator("details.use")).not_to_have_attribute("open", "")
+    open_planner(page)
+    expect(page.locator("details.use")).to_have_attribute("open", "")
+
+
+@pytest.mark.parametrize("scheme", ["light", "dark"])
+def test_phone_accessibility_scan(phone, scheme):
+    phone.emulate_media(color_scheme=scheme)
+    open_planner(phone, "london,riyadh,karachi")
+    for opener, sheet in [
+        (None, None),
+        ("#pl-bar .pb-share", "#pl-shs"),
+        ('.hd-ib[aria-label="Menu"]', "#menu"),
+    ]:
+        if opener:
+            phone.locator(opener).tap()
+            expect(phone.locator(sheet)).to_be_visible()
+        results = Axe().run(phone)
+        assert results.violations_count == 0, json.dumps(
+            [
+                {"id": v["id"], "nodes": [n["target"] for n in v["nodes"]][:5]}
+                for v in results.response["violations"]
+            ],
+            indent=1,
+        )
+        if sheet:
+            phone.keyboard.press("Escape")

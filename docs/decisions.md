@@ -696,3 +696,59 @@ before it was built.
   BST in summer, so its GMT links would vanish half the year. Accepted limit: a city whose
   zone keeps the same time under another name (Toronto, Paris) gets no converter links.
   Shared meanings (AST, Arabia and Atlantic) are not counted; no AST page is live.
+
+## Phone layout 3a: an app, not a smaller desktop page (13 December 2026)
+
+Asfand's design "Phone Layout 3a (standalone).html" ("Ruler and frame v2"), for screens 600px
+and narrower. The aim, in his words: on a phone the site should look like an Android or iPhone
+app, not the full site shrunk down. Wider screens are unchanged. Agreed with Asfand on 12 and
+13 December 2026, where the design and the site differed:
+
+- **One page, two layouts.** The phone parts (the toolbar above the grid, the bottom bar, the
+  share sheet, the header's icons and menu) are in the same HTML as the desktop ones, and the
+  CSS shows one set or the other at 600px. The planner's logic is the same for both
+  (`static/js/planner/main.js`); none of the design's sample data is used.
+- **Header**: a slim bar that stays at the top, with the logo, a search icon and a menu icon.
+  The page links, the city search and the light/dark switch move into the **menu sheet**,
+  which slides up from the bottom (Asfand's choice over a side drawer). The footer stays.
+- **Sheets** (`static/js/sheet.js`, site-wide): the menu, the share sheet and the city
+  settings slide up from the bottom, with a handle; dragging it down 70px closes the sheet, as
+  do a tap on the dimmed page, the × and Escape. They are `<dialog>` elements, so the focus
+  stays inside. On wider screens the city settings stay a box in the middle, without the ×.
+- **A small h1 stays** (19px) on the home page; the intro under it is hidden on phones, where
+  "How to use the planner" below says the same. That how-to is a `<details>` that is open, and
+  reads as a plain section, on wide screens, and starts closed on phones. Its third step now
+  also says how to pick a slot on a phone. Pair pages keep their own h1 and answer.
+- **One box for cities and typed times** ("Add a city, or type “3pm Dubai”"): text with a
+  time offers one suggestion, "Convert …"; anything else searches cities. Wide screens keep the
+  two boxes. Its text stays 16px, because iPhones zoom into smaller boxes.
+- **Day pills**: two weeks in a row that scrolls sideways, each with its overlap, and the
+  calendar button; no week arrows (Asfand). Wide screens still show one week with arrows, and
+  "Better day in this week" still means the first seven days.
+- **Toolbar above the grid**: the 12h/24h switch in front of the date (Asfand), then **Now**
+  (today and the current hour, keeping the slot's length) and **Best · 3/5** (the first best
+  window).
+- **The Fit row is the ruler** (Asfand's choice over the design's ruler of home-city hours,
+  which would repeat the home row): it stays at the top while the grid scrolls down, and a red
+  bar marks the selected hours. The red frame and the now line are as on desktop.
+- **Full city names, with Make home and Remove beside them** (Asfand): the name column is
+  136px; a name takes up to two lines, then the city's time in the selected slot ("2 pm",
+  "1 am Tue") and its gap to home. The row buttons (26px) are back on phones; they were hidden
+  there when the column was 118px.
+- **Hours are 38px wide** and a swipe stops on a whole hour; a fade on the right edge shows
+  there are more.
+- **Choosing a slot**: a tap on an hour moves the slot there and keeps its length (on any touch
+  screen: a drag scrolls the hours there, so only the mouse drags). The length is set with − and
+  + in the bottom bar.
+- **Bottom bar**: the slot ("Tue 8 Dec · 10 am – 1 pm"), the fit pill, the home city, − and +,
+  and Share. It shows only while the grid is on screen (Asfand), so on pair pages it gets out of
+  the way of the facts below, and it hides while a box has the keyboard.
+- **Share sheet**: the meeting title and the calendar, send and copy buttons with short names
+  ("Google", "Outlook work", "Apple (.ics)"). No Email (Fix 4). The Selected slot panel is
+  hidden on phones: each city's time in the slot is under its name instead.
+- **No clock changes** under the planner (as decided on 6 December), and **no web fonts**: the
+  design's Inter is not loaded.
+- **Two sets of controls are below the brief's 44px on phones, on purpose**, to fit the
+  toolbar and the name column: Now, Best and the 12h/24h switch are 36px tall, and the row
+  buttons 26px. Both meet WCAG 2.5.8's 24px (AA), and the row buttons repeat the city sheet's.
+  The touch-target test runs at desktop width, where these are hidden.
