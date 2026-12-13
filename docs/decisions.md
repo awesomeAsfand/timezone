@@ -736,7 +736,8 @@ app, not the full site shrunk down. Wider screens are unchanged. Agreed with Asf
   "1 am Tue") and its gap to home. The row buttons (26px) are back on phones; they were hidden
   there when the column was 118px.
 - **Hours are 38px wide** and a swipe stops on a whole hour; a fade on the right edge shows
-  there are more.
+  there are more, and goes once the grid is scrolled to the last hour (it half covered a slot
+  selected there).
 - **Choosing a slot**: a tap on an hour moves the slot there and keeps its length (on any touch
   screen: a drag scrolls the hours there, so only the mouse drags). The length is set with − and
   + in the bottom bar.

@@ -396,7 +396,8 @@ body { min-height: 100vh; background: var(--page); color: var(--ink); -webkit-fo
     /* The grid: 38px hours, the city names pinned on the left and the Fit row on top. A swipe
        stops on a whole hour; the fade on the right says there is more. */
     & .scw { position: relative; }
-    & .scw::after { content: ""; position: absolute; top: 1px; right: 1px; bottom: 1px; width: 22px; border-radius: 0 0 13px 0; background: linear-gradient(90deg, transparent, var(--card)); pointer-events: none; z-index: 5; }
+    & .scw::after { content: ""; position: absolute; top: 1px; right: 1px; bottom: 1px; width: 22px; border-radius: 0 0 13px 0; background: linear-gradient(90deg, transparent, var(--card)); pointer-events: none; z-index: 5; transition: opacity 0.15s; }
+    & .scw.end::after { opacity: 0; }  /* scrolled to the last hour: nothing more to hint at */
     & .sc { max-height: min(64vh, 620px); background: var(--card); border: 1px solid var(--line); border-top: 0; border-radius: 0 0 14px 14px; scroll-snap-type: x proximity; scroll-padding-left: var(--lw); overscroll-behavior-x: contain; scrollbar-width: none; }
     & .sc::-webkit-scrollbar { display: none; }
     & .g { grid-template-columns: var(--lw) repeat(24, 38px); min-width: calc(var(--lw) + 912px); }

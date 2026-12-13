@@ -613,3 +613,12 @@ def test_phone_accessibility_scan(phone, scheme):
         )
         if sheet:
             phone.keyboard.press("Escape")
+
+
+def test_phone_grid_fade_goes_at_the_last_hour(phone):
+    open_planner(phone, "london,new-york")
+    scw = phone.locator(".scw")
+    phone.evaluate("document.getElementById('pl-sc').scrollLeft = 0")
+    expect(scw).not_to_have_class(re.compile(r"\bend\b"))
+    phone.evaluate("const sc = document.getElementById('pl-sc'); sc.scrollLeft = sc.scrollWidth")
+    expect(scw).to_have_class(re.compile(r"\bend\b"))

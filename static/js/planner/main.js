@@ -1032,6 +1032,12 @@ function watchPhone() {
   addEventListener("scroll", soon, { passive: true });
   addEventListener("resize", soon);
   check();
+  // The fade on the grid's right edge says there are more hours; at the last hour there are
+  // none, and it would only half cover a slot selected there.
+  const atEnd = () => sc.parentElement.classList.toggle("end", sc.scrollLeft + sc.clientWidth >= sc.scrollWidth - 2);
+  sc.addEventListener("scroll", atEnd, { passive: true });
+  addEventListener("resize", atEnd);
+  atEnd();
   root.addEventListener("focusin", (e) => root.classList.toggle("typing", e.target.matches("input:not([type=date])")));
   root.addEventListener("focusout", () => root.classList.remove("typing"));
 }
