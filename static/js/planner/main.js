@@ -14,6 +14,10 @@ import {
 
 const root = document.getElementById("planner");
 const embedded = root?.dataset.embedded === "true";
+// Phones (600px and narrower, as in site.css) get the app layout: one box for cities and
+// typed times, two weeks of day pills, a bottom bar with the slot and a share sheet.
+const phone = matchMedia("(max-width: 600px)");
+const STRIP_DAYS = 14; // day pills: wider screens show the first 7 (site.css)
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch]);
 const json = (id) => {
@@ -39,6 +43,7 @@ const st = {
 let V = null; // the day on screen: computeDay(...)
 let drag = false;
 let moved = false;
+let ptr = "mouse"; // the pointer of the last press in the grid: a touch tap keeps the length
 let dk = null; // city open in the settings dialog
 
 // ------------------------------------------------------------------ helpers
@@ -88,7 +93,7 @@ function remember() {
 async function ensureZones() {
   const tzs = [...new Set(st.list.map((k) => city(k).timezone))];
   const now = Date.now();
-  const grid = [dayMs(st.strip) - 2 * DAY, dayMs(st.strip) + 9 * DAY];
+  const grid = [dayMs(st.strip) - 2 * DAY, dayMs(st.strip) + (STRIP_DAYS + 2) * DAY];
   const changes = [now - 2 * DAY, now + 402 * DAY];
   const from = Math.min(grid[0], changes[0]);
   const to = Math.max(grid[1], changes[1]);
@@ -149,6 +154,7 @@ function render() {
   // The day and home city, above the city names (the grid's own label says the same).
   const hd = parts(ht, V.t0);
   $("pl-gcorner").innerHTML = `<b>${WD[hd.wd]} ${hd.d} ${MON[hd.m]}</b><span>${esc(hn)} time</span>`;
+  $("pl-gdate").textContent = `${WD[hd.wd]} ${hd.d} ${MON[hd.m]}`;
   $("pl-count").textContent = `${n} of ${MAX_CITIES}`;
   let h = `<div role="row" class="rw"><div role="columnheader" class="lab hd0" data-r="0" data-c="0" tabindex="${tab(0, 0)}"><b>Fit</b><span class="sub">in working hours</span></div>`;
   h += V.score.map((s, i) => {
@@ -162,7 +168,7 @@ function render() {
     const p = parts(r.tz, now);
     const df = offset(r.tz, now) - offset(ht, now);
     const ri1 = ri + 1;
-    h += `<div role="row" class="rw"><div role="rowheader" class="lab"><button type="button" class="nm" data-k="${esc(r.key)}" data-r="${ri1}" data-c="0" tabindex="${tab(ri1, 0)}" aria-haspopup="dialog" title="${esc(place(c))}"><span class="nl"><b>${esc(r.name)}</b><span class="pill${ri ? "" : " hm"}">${ri ? esc(diffLabel(df)) : "Home"}</span></span><span class="sub num">${esc(timeAt(r.tz, now, st.fmt))} ${WD[p.wd]} now</span><span class="sr-only">, settings</span></button>${rowActions(r, ri)}</div>`;
+    h += `<div role="row" class="rw"><div role="rowheader" class="lab"><button type="button" class="nm" data-k="${esc(r.key)}" data-r="${ri1}" data-c="0" tabindex="${tab(ri1, 0)}" aria-haspopup="dialog" title="${esc(place(c))}"><span class="nl"><b>${esc(r.name)}</b><span class="pill${ri ? "" : " hm"}">${ri ? esc(diffLabel(df)) : "Home"}</span></span><span class="sub num nw">${esc(timeAt(r.tz, now, st.fmt))} ${WD[p.wd]} now</span><span class="sub num st"></span><span class="sr-only">, settings</span></button>${rowActions(r, ri)}</div>`;
     h += r.cells.map((x, i) => {
       const label = `${dateLabel(x.p)}, ${clock(x.p.h, x.p.mi, st.fmt)}, ${x.we ? "weekend, " : ""}${SHADE[x.cls]}`;
       const tag = tagged(x, i) ? `<span class="dtag${i === 23 ? " end" : ""}" aria-hidden="true">${WD[x.p.wd]} ${x.p.d} ${MON[x.p.m]}</span>` : "";
@@ -219,6 +225,7 @@ function placeSel() {
   for (const x of $("pl-grid").querySelectorAll("[data-i]")) {
     const i = +x.dataset.i;
     x.setAttribute("aria-selected", String(i >= a && i <= b));
+    if (x.classList.contains("f")) x.classList.toggle("on", i >= a && i <= b);
   }
 }
 
@@ -259,16 +266,23 @@ function renderDays() {
   const n = st.list.length;
   st.week = [];
   let h = "";
-  for (let i = 0; i < 7; i++) {
+  for (let i = 0; i < STRIP_DAYS; i++) {
     const d = addDays(st.strip, i);
     const sum = { d, ...daySummary(computeDay(rows(), d, homeTz())) };
-    st.week.push(sum);
+    if (i < 7) st.week.push(sum);
     const fit = sum.max ? `${sum.max}/${n} · ${sum.hours}h` : "—";
     const fitLong = sum.max ? `${sum.max} of ${n} cities in working hours for ${sum.hours} ${sum.hours > 1 ? "hours" : "hour"}` : "no working-hours overlap";
     // The visible text is part of the button's name (WCAG 2.5.3); the rest is for screen readers.
     h += `<button type="button" data-o="${i}" aria-pressed="${sameDay(d, st.date)}"${sameDay(d, t) ? ' class="td"' : ""}><b>${WD[isoWeekday(d)]} ${d.d}${sameDay(d, t) ? '<i class="tdot" aria-hidden="true"></i>' : ""}</b><span class="sr-only"> ${MON[d.m]}${sameDay(d, t) ? ", today" : ""}:</span><small>${fit}<span class="sr-only">, ${fitLong}</span></small></button>`;
   }
   $("pl-days").innerHTML = h;
+  // On a phone the pills scroll sideways: bring the chosen day into view.
+  const days = $("pl-days");
+  const on = days.querySelector('[aria-pressed="true"]');
+  if (on && phone.matches) {
+    const l = on.offsetLeft - days.offsetLeft;
+    if (l < days.scrollLeft || l + on.offsetWidth > days.scrollLeft + days.clientWidth) days.scrollLeft = l - 12;
+  }
   $("pl-dpick").value = `${st.date.y}-${pad(st.date.m)}-${pad(st.date.d)}`;
 }
 
@@ -302,7 +316,7 @@ function shareData() {
 function renderShare() {
   const { links } = shareData();
   // The Selected slot panel, and the calendar and send links at the top of the grid.
-  for (const a of root.querySelectorAll("#pl-share a[data-share], #pl-topshare a[data-share]")) a.href = links[a.dataset.share];
+  for (const a of root.querySelectorAll("#pl-share a[data-share], #pl-topshare a[data-share], #pl-shs a[data-share]")) a.href = links[a.dataset.share];
 }
 
 function renderPanels() {
@@ -332,6 +346,7 @@ function renderPanels() {
   $("pl-tfit").textContent = all ? "Everyone working" : `${ok} of ${n} working`;
   $("pl-sfit").classList.toggle("all", all);
   $("pl-tfit").classList.toggle("all", all);
+  renderPhone(a, b, tS, tE, all ? "Everyone working" : `${ok} of ${n} working`, all);
 
   renderShare();
 
@@ -358,6 +373,36 @@ function renderPanels() {
     : "";
 }
 
+/** A short time for the name column: "2 pm", "2:30 pm", "14:00". */
+function shortAt(tz, t) {
+  const p = parts(tz, t);
+  if (st.fmt === 24) return `${pad(p.h)}:${pad(p.mi)}`;
+  return `${p.h % 12 || 12}${p.mi ? ":" + pad(p.mi) : ""} ${p.h < 12 ? "am" : "pm"}`;
+}
+
+// The phone layout's parts: the bar at the bottom, the share sheet's heading, the Best
+// button above the grid, and each city's time in the slot under its name.
+function renderPhone(a, b, tS, tE, fit, all) {
+  const ht = homeTz();
+  const hp = parts(ht, tS);
+  const slot = `${dateLabel(hp)}, ${timeAt(ht, tS, st.fmt)} – ${timeAt(ht, tE, st.fmt)}`;
+  $("pl-btitle").textContent = `${dateLabel(hp)} · ${shortAt(ht, tS)} – ${shortAt(ht, tE)}`;
+  $("pl-bfit").textContent = fit;
+  $("pl-bfit").classList.toggle("all", all);
+  $("pl-bhome").textContent = `${homeName()} time`;
+  $("pl-blen").textContent = `${b - a + 1} h`;
+  $("pl-shs-slot").textContent = `${slot} ${homeName()} time`;
+  const { max } = bestWindows(V.score);
+  $("pl-gbestn").textContent = max ? ` · ${max}/${st.list.length}` : "";
+  $("pl-gbest").disabled = !max;
+  const names = $("pl-grid").querySelectorAll(".nm .st");
+  V.rows.forEach((r, i) => {
+    if (!names[i]) return;
+    const p = parts(r.tz, tS);
+    names[i].textContent = shortAt(r.tz, tS) + (sameDay(p, hp) ? "" : ` ${WD[p.wd]}`);
+  });
+}
+
 async function changed() {
   remember();
   await ensureZones();
@@ -368,6 +413,7 @@ async function changed() {
 
 const grid = $("pl-grid");
 grid.addEventListener("pointerdown", (e) => {
+  ptr = e.pointerType;
   if (e.pointerType !== "mouse" || e.button !== 0) return;
   const c = e.target.closest("[data-i]");
   if (!c) return;
@@ -412,7 +458,17 @@ grid.addEventListener("click", (e) => {
     moved = false;
     return;
   }
-  select(+c.dataset.i, +c.dataset.i);
+  const i = +c.dataset.i;
+  if (ptr === "touch" || ptr === "pen") {
+    // No dragging on a touch screen (a drag scrolls the hours): a tap moves the slot there
+    // and keeps its length, which the bottom bar's − and + change.
+    const len = Math.abs(st.e - st.s);
+    const s0 = Math.min(i, 23 - len);
+    select(s0, s0 + len);
+  } else {
+    select(i, i);
+  }
+  ptr = "mouse";
 });
 grid.addEventListener("focusin", (e) => {
   const el = e.target.closest("[data-r]");
@@ -488,20 +544,47 @@ $("pl-dpick").addEventListener("change", async (e) => {
   render();
 });
 
+// Two sets of clock-format buttons: above the grid on wide screens, in the grid's toolbar on
+// phones.
+function markFmt() {
+  for (const b of root.querySelectorAll("[data-fmt]")) b.setAttribute("aria-pressed", String(+b.dataset.fmt === st.fmt));
+}
 function setFmt(f) {
   st.fmt = f;
-  $("pl-f12").setAttribute("aria-pressed", String(f === 12));
-  $("pl-f24").setAttribute("aria-pressed", String(f === 24));
+  markFmt();
   remember();
   render();
 }
-$("pl-f12").addEventListener("click", () => setFmt(12));
-$("pl-f24").addEventListener("click", () => setFmt(24));
-$("pl-lm").addEventListener("click", () => {
+for (const b of root.querySelectorAll("[data-fmt]")) b.addEventListener("click", () => setFmt(+b.dataset.fmt));
+const shorter = () => {
   if (st.e > st.s) select(st.s, st.e - 1);
-});
-$("pl-lp").addEventListener("click", () => {
+};
+const longer = () => {
   if (st.e < 23) select(st.s, st.e + 1);
+};
+$("pl-lm").addEventListener("click", shorter);
+$("pl-lp").addEventListener("click", longer);
+$("pl-bar").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-len]");
+  if (b) (+b.dataset.len < 0 ? shorter : longer)();
+});
+// Now: today's date in the home city, and the slot moved to the current hour.
+$("pl-now").addEventListener("click", async () => {
+  const t = today(homeTz());
+  if (!sameDay(t, st.date)) {
+    st.date = t;
+    const o = Math.round((dayMs(t) - dayMs(st.strip)) / DAY);
+    if (o < 0 || o >= STRIP_DAYS) st.strip = t;
+    await ensureZones();
+    render();
+  }
+  const len = Math.abs(st.e - st.s);
+  const i = Math.max(0, Math.min(23 - len, Math.floor((Date.now() - V.t0) / H)));
+  select(i, i + len, { scroll: true });
+});
+$("pl-gbest").addEventListener("click", () => {
+  const { windows } = bestWindows(V.score);
+  if (windows.length) select(windows[0][0], windows[0][1], { scroll: true });
 });
 // Copy buttons sit in the Selected slot panel and above the grid. They are icon buttons: on
 // success the button shows "Copied" for a moment and its set's status line (.tsmsg, read out
@@ -542,10 +625,15 @@ function copyAction(e) {
 }
 $("pl-share").addEventListener("click", copyAction);
 $("pl-topshare").addEventListener("click", copyAction);
-$("pl-title").addEventListener("input", (e) => {
-  st.title = e.target.value;
-  renderShare();
-});
+$("pl-shs").addEventListener("click", copyAction);
+// The meeting title: in the Selected slot panel, and in the share sheet on phones.
+for (const id of ["pl-title", "pl-title2"]) {
+  $(id).addEventListener("input", (e) => {
+    st.title = e.target.value;
+    for (const other of ["pl-title", "pl-title2"]) if (other !== id) $(other).value = st.title;
+    renderShare();
+  });
+}
 function trackShare(e) {
   const el = e.target.closest("[data-share]");
   if (!el) return;
@@ -556,6 +644,7 @@ function trackShare(e) {
 }
 $("pl-share").addEventListener("click", trackShare);
 $("pl-topshare").addEventListener("click", trackShare);
+$("pl-shs").addEventListener("click", trackShare);
 $("pl-best").addEventListener("click", (e) => {
   const b = e.target.closest(".bt");
   if (b) select(+b.dataset.a, +b.dataset.b, { scroll: true });
@@ -590,11 +679,24 @@ function suggestionHtml(c, i) {
   return `<div role="option" id="pl-sug-${i}" data-n="${i}" aria-selected="${i === 0}"><span>${esc(c.name)} <span class="sub">${esc(where)}</span></span><span class="num sub">${esc(timeAt(c.timezone, now, st.fmt))} · ${esc(gap)}</span></div>`;
 }
 
+// On a phone the add box also takes typed times ("3pm Dubai"): its one suggestion converts.
+const typedTime = (q) => phone.matches && parseTyped(q).ok;
+
 async function showSug() {
   const q = aq.value.trim();
   const seq = ++sugSeq;
   if (q.length < 2) {
     hideSug();
+    return;
+  }
+  if (typedTime(q)) {
+    sugL = [];
+    sugI = 0;
+    sg.innerHTML = `<div role="option" id="pl-sug-0" data-conv="1" aria-selected="true"><span>Convert <b>${esc(q)}</b></span><span class="sub">Enter</span></div>`;
+    smsg.hidden = true;
+    sbox.hidden = false;
+    aq.setAttribute("aria-expanded", "true");
+    aq.setAttribute("aria-activedescendant", "pl-sug-0");
     return;
   }
   let found;
@@ -648,23 +750,32 @@ aq.addEventListener("keydown", (e) => {
     markSug();
   } else if (e.key === "Enter") {
     e.preventDefault();
-    if (!sbox.hidden && sugL[sugI]) addCity(sugL[sugI]);
+    if (typedTime(aq.value.trim())) convertFromAdd();
+    else if (!sbox.hidden && sugL[sugI]) addCity(sugL[sugI]);
   } else if (e.key === "Escape") {
     hideSug();
   }
 });
 sg.addEventListener("click", (e) => {
   const o = e.target.closest("[role=option]");
-  if (o) addCity(sugL[+o.dataset.n]);
+  if (!o) return;
+  if (o.dataset.conv) convertFromAdd();
+  else addCity(sugL[+o.dataset.n]);
 });
+function convertFromAdd() {
+  const q = aq.value.trim();
+  aq.value = "";
+  hideSug();
+  aq.blur(); // put the phone's keyboard away to show the answer
+  convert(q);
+}
 document.addEventListener("pointerdown", (e) => {
   if (!e.target.closest(".add")) hideSug();
 });
 
 // ------------------------------------------------------------ typed times
 
-async function convert() {
-  const input = $("pl-ask").value;
+async function convert(input = $("pl-ask").value) {
   const parsed = parseTyped(input);
   if (!parsed.ok) {
     say(parsed.error === "bad-time" ? "That is not a valid time." : "Type a time and a city, like 3pm Dubai.");
@@ -861,8 +972,7 @@ async function start() {
   if (!list.length) list = await defaultList(defaults);
   st.list = list.slice(0, MAX_CITIES);
 
-  $("pl-f12").setAttribute("aria-pressed", String(st.fmt === 12));
-  $("pl-f24").setAttribute("aria-pressed", String(st.fmt === 24));
+  markFmt();
   // A slot link (/meeting/) opens on its date with its hours selected.
   const slot = json("planner-slot");
   st.date = slot ? parts(homeTz(), slot.start) : today(homeTz());
@@ -883,6 +993,7 @@ async function start() {
   remember();
   root.dataset.ready = "true";
   requestAnimationFrame(scrollToSel);
+  watchPhone();
 
   if (!embedded) addEventListener("hashchange", async () => {
     const k = slugsFromHash(location.hash);
@@ -896,6 +1007,33 @@ async function start() {
   setInterval(() => {
     if (!drag && !dlg.open && !grid.contains(document.activeElement)) render();
   }, 30000);
+}
+
+// The bottom bar shows while a good part of the grid is on screen, above the bar's own place,
+// so on pages with more below the planner it gets out of the way; and it hides while a box
+// has the keyboard.
+function watchPhone() {
+  const place = () => {
+    aq.placeholder = phone.matches ? "Add a city, or type “3pm Dubai”" : "Add a city or a zone (PST, GMT)";
+  };
+  place();
+  phone.addEventListener("change", place);
+  const sc = $("pl-sc");
+  let queued = false;
+  const check = () => {
+    queued = false;
+    const r = sc.getBoundingClientRect();
+    root.classList.toggle("bar-on", r.bottom > 200 && r.top < innerHeight * 0.75);
+  };
+  const soon = () => {
+    if (!queued) requestAnimationFrame(check);
+    queued = true;
+  };
+  addEventListener("scroll", soon, { passive: true });
+  addEventListener("resize", soon);
+  check();
+  root.addEventListener("focusin", (e) => root.classList.toggle("typing", e.target.matches("input:not([type=date])")));
+  root.addEventListener("focusout", () => root.classList.remove("typing"));
 }
 
 if (root) start();

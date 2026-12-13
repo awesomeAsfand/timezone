@@ -32,7 +32,7 @@ zone pairs, a shared slot), which leaves the heading block out: the grid speaks 
         <div class="sb-acts">
           {% include "planner/_share_buttons.html" with p="pl-ts" cal_label="Add the selected slot to a calendar" %}
           <div class="seg" role="group" aria-label="Clock format">
-            <button type="button" id="pl-f12" aria-pressed="true">am/pm</button><button type="button" id="pl-f24" aria-pressed="false">24h</button>
+            <button type="button" id="pl-f12" data-fmt="12" aria-pressed="true">am/pm</button><button type="button" id="pl-f24" data-fmt="24" aria-pressed="false">24h</button>
           </div>
         </div>
       </div>
@@ -70,17 +70,26 @@ zone pairs, a shared slot), which leaves the heading block out: the grid speaks 
             <button type="button" class="btn sq" id="pl-next" aria-label="Next week">›</button>
             <label class="btn dpick" for="pl-dpick">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" focusable="false"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>
-              Pick a date
+              <span class="dpt">Pick a date</span>
               <input type="date" id="pl-dpick" class="dp" min="1971-01-01" max="2099-12-31">
             </label>
           </div>
         </div>
         <h2 id="pl-gh" class="sr-only">Hours in each city</h2>
-        <div class="sc" id="pl-sc"><div class="g" id="pl-grid" role="grid" aria-label="Hours" aria-multiselectable="true" aria-colcount="25"></div></div>
+        {# Phones only: the clock format, the day, and buttons to jump to now and to the best hours. #}
+        <div class="gbar">
+          <div class="seg" role="group" aria-label="Clock format">
+            <button type="button" data-fmt="12" aria-pressed="true">12h</button><button type="button" data-fmt="24" aria-pressed="false">24h</button>
+          </div>
+          <b class="gdate num" id="pl-gdate"></b>
+          <button type="button" class="gbtn" id="pl-now"><i aria-hidden="true"></i>Now</button>
+          <button type="button" class="gbtn best" id="pl-gbest">Best<span class="bn" id="pl-gbestn"></span></button>
+        </div>
+        <div class="scw"><div class="sc" id="pl-sc"><div class="g" id="pl-grid" role="grid" aria-label="Hours" aria-multiselectable="true" aria-colcount="25"></div></div></div>
       </div>
       <ul class="lg">
         <li><i class="n"></i>Night</li><li><i class="t"></i>Early or evening</li><li><i class="d"></i>Daytime</li><li><i class="w"></i>Working hours</li><li><i class="d we"></i>Weekend</li><li><i class="lsel"></i>Selected</li>
-        <li>Select a city’s name to set its hours and weekend, or to make it home. With the keyboard, use the arrow keys in the grid; Shift with left or right lengthens the slot.</li>
+        <li class="lg-help">Select a city’s name to set its hours and weekend, or to make it home. With the keyboard, use the arrow keys in the grid; Shift with left or right lengthens the slot.</li>
       </ul>
       {# Shown only when the server's zone data could not be loaded (main.js renderSource). #}
       <p class="note" id="pl-src" role="status" hidden></p>
@@ -123,9 +132,10 @@ zone pairs, a shared slot), which leaves the heading block out: the grid speaks 
     </div>
   </section>
 
-  <dialog id="pl-dlg" aria-labelledby="pl-dt">
+  <dialog id="pl-dlg" class="sheet" aria-labelledby="pl-dt">
+    <div class="grab" aria-hidden="true"><i></i></div>
     <div class="dl">
-      <div><h2 id="pl-dt">City</h2><span class="sub" id="pl-dz"></span></div>
+      <div class="dl-head"><div><h2 id="pl-dt">City</h2><span class="sub" id="pl-dz"></span></div><button type="button" class="x" data-sheet-close aria-label="Close">×</button></div>
       <div>
         <b>Working hours</b>
         <div class="hrs">
@@ -144,6 +154,33 @@ zone pairs, a shared slot), which leaves the heading block out: the grid speaks 
         <button type="button" class="btn" id="pl-dr">Remove</button>
         <button type="button" class="btn pri" id="pl-done">Done</button>
       </div>
+    </div>
+  </dialog>
+
+  {% comment %}Phones only: the selected slot fixed to the bottom of the screen while the grid is
+  in view (main.js), with its length and the share sheet below.{% endcomment %}
+  <div class="pbar" id="pl-bar" role="region" aria-label="Selected slot">
+    <div class="pb-info">
+      <b class="num" id="pl-btitle"></b>
+      <span class="pb-sub"><span class="fitpill" id="pl-bfit"></span><span id="pl-bhome"></span></span>
+    </div>
+    <div class="pb-len" role="group" aria-label="Length of the slot">
+      <button type="button" data-len="-1" aria-label="Shorter">−</button><b class="num" id="pl-blen"></b><button type="button" data-len="1" aria-label="Longer">+</button>
+    </div>
+    <button type="button" class="pb-share" data-sheet-open="pl-shs" aria-haspopup="dialog" aria-label="Share or add to a calendar"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 15V3M7 8l5-5 5 5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg></button>
+  </div>
+  <dialog id="pl-shs" class="sheet" aria-labelledby="pl-shs-t">
+    <div class="grab" aria-hidden="true"><i></i></div>
+    <div class="sh-head">
+      <div><h2 id="pl-shs-t">Share this slot</h2><p class="sub num" id="pl-shs-slot"></p></div>
+      <button type="button" class="x" data-sheet-close aria-label="Close">×</button>
+    </div>
+    <div class="share" id="pl-shs-body">
+      <div class="tsg">
+        <label for="pl-title2" class="sh">Meeting title</label>
+        <input id="pl-title2" class="ttl" maxlength="100" placeholder="Meeting" autocomplete="off">
+      </div>
+      {% include "planner/_share_buttons.html" with p="pl-bs" sheet=True %}
     </div>
   </dialog>
 </div>
