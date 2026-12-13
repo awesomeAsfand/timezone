@@ -98,7 +98,9 @@ def test_ics_download(page):
         page.locator('#pl-share a[data-share="ics"]').click()
     download = info.value
     assert download.suggested_filename == "budget-review.ics"
-    text = Path(download.path()).read_text(encoding="utf-8").replace("\r\n ", "")
+    # read_bytes: read_text turns CRLF into LF, so the folded lines would stay folded and a
+    # name could be split across a fold, depending on the date and time of the run.
+    text = Path(download.path()).read_bytes().decode("utf-8").replace("\r\n ", "")
     assert "SUMMARY:Budget review" in text
     assert f"DTSTART:{start.replace('-', '').replace(':', '')[:-1]}00Z" in text
     assert "Karachi:" in text and "New York City:" in text
