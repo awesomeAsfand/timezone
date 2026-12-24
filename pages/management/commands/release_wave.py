@@ -1,13 +1,14 @@
 from django.conf import settings
-from django.core.management.base import BaseCommand
+from django.core.management.base import BaseCommand, CommandError
 
-from pages.publishing import indexnow_ping, plan_wave, release
+from pages.publishing import indexnow_ping, next_wave, plan_wave, release, wave_file
 from pages.seo import absolute
 
 
 class Command(BaseCommand):
     help = (
-        "Publish the next wave of pages: wave 1 from data/wave1.csv, later waves by priority. "
+        "Publish the next wave of pages: its approved list (data/wave2.csv for wave 2) if it "
+        "has one, otherwise the next pages by priority. "
         "Release a new wave only when 70% of published pages show as indexed in Search Console "
         "(see BRIEF.md and docs/indexing-log.md)."
     )
@@ -22,6 +23,11 @@ class Command(BaseCommand):
         parser.add_argument("--no-ping", action="store_true", help="Do not notify IndexNow")
 
     def handle(self, *args, size, dry_run, no_ping, **options):
+        listed = wave_file(next_wave())
+        if size and listed.exists():
+            raise CommandError(
+                f"This wave has an approved list, data/{listed.name}: run without --size."
+            )
         wave = plan_wave(size)
         for missing in wave.missing:
             self.stdout.write(self.style.WARNING(f"  Not in the database, skipped: {missing}"))

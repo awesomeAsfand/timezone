@@ -1,0 +1,35 @@
+# Wave 2: 30 pages. Approved by Asfand 2026-12-24. Release only when Search Console looks healthy
+# (README, "Pages and publishing").
+# Each page shares under 90% of its text with every live page of its type and with the others here.
+# volume: Google Keyword Planner monthly range of the page's top keyword, worldwide, Dec 2025 - Nov 2026.
+type,key,url,reason,volume
+city,denver,/time/denver/,top city by search volume,100K-1M
+city,phoenix,/time/phoenix/,top city by search volume,100K-1M
+city,calgary,/time/calgary/,top city by search volume,100K-1M
+city,bangkok,/time/bangkok/,top city by search volume,100K-1M
+city,kuala-lumpur,/time/kuala-lumpur/,top city by search volume,100K-1M
+city,brisbane,/time/brisbane/,top city by search volume,100K-1M
+city,adelaide,/time/adelaide/,top city by search volume,100K-1M
+city,auckland,/time/auckland/,top city by search volume,100K-1M
+city,cairo,/time/cairo/,top city by search volume,100K-1M
+city,nairobi,/time/nairobi/,top city by search volume,100K-1M
+city_pair,dubai-to-sydney,/dubai-to-sydney/,top city pair by search volume,100-1K
+city_pair,tokyo-to-singapore,/tokyo-to-singapore/,top city pair by search volume,100-1K
+city_pair,sydney-to-chicago,/sydney-to-chicago/,top city pair by search volume,100-1K
+city_pair,singapore-to-paris,/singapore-to-paris/,top city pair by search volume,100-1K
+city_pair,tokyo-to-sydney,/tokyo-to-sydney/,top city pair by search volume,100-1K
+city_pair,sydney-to-paris,/sydney-to-paris/,top city pair by search volume,100-1K
+city_pair,tokyo-to-chicago,/tokyo-to-chicago/,top city pair by search volume,100-1K
+city_pair,sydney-to-honolulu,/sydney-to-honolulu/,top city pair by search volume,100-1K
+city_pair,los-angeles-to-auckland,/los-angeles-to-auckland/,top city pair by search volume,100-1K
+city_pair,dubai-to-los-angeles,/dubai-to-los-angeles/,top city pair by search volume,100-1K
+city_pair,london-to-riyadh,/london-to-riyadh/,top city pair by search volume,100-1K
+city_pair,singapore-to-istanbul,/singapore-to-istanbul/,top city pair by search volume,100-1K
+city_pair,tokyo-to-bangkok,/tokyo-to-bangkok/,top city pair by search volume,100-1K
+city_pair,tokyo-to-honolulu,/tokyo-to-honolulu/,top city pair by search volume,100-1K
+zone_pair,mst-to-est,/mst-to-est/,top zone pair by search volume,10K-100K
+zone_pair,mst-to-cst,/mst-to-cst/,top zone pair by search volume,10K-100K
+zone_pair,mst-to-pst,/mst-to-pst/,top zone pair by search volume,10K-100K
+zone_pair,sgt-to-ist,/sgt-to-ist/,top zone pair by search volume,10K-100K
+zone_pair,cst-to-gmt,/cst-to-gmt/,top zone pair by search volume,10K-100K
+zone_pair,est-to-aest,/est-to-aest/,top zone pair by search volume,10K-100K

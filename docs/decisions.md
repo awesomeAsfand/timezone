@@ -753,3 +753,19 @@ app, not the full site shrunk down. Wider screens are unchanged. Agreed with Asf
   toolbar and the name column: Now, Best and the 12h/24h switch are 36px tall, and the row
   buttons 26px. Both meet WCAG 2.5.8's 24px (AA), and the row buttons repeat the city sheet's.
   The touch-target test runs at desktop width, where these are hidden.
+
+## Wave 2 from an approved list (24 December 2026)
+
+- **`data/wave2.csv` lists the 30 pages of wave 2** (Asfand). By priority alone the next 150
+  included many near copies: US city pages in the same zone share about 98% of their text.
+- **`release_wave` publishes `data/wave<n>.csv` when it exists**, in its order, and goes by
+  priority when it does not. `--size` is refused for a listed wave, so it cannot publish other
+  pages than the approved ones by accident.
+- **From wave 2 on, a listed pair that repeats a live page is still passed over** (the reverse
+  and same-zone twin rules).
+- **Left out on purpose:** ET, PT and CT pairs (the EST/EDT pages and their like cover them),
+  GMT to UTC (always the same time), and EDT, BST and CEST to IST, which are searched mostly
+  while daylight saving time is on: consider them for March 2027.
+- **The home page links to every live page, not only wave 1** (Asfand). Six of the ten new city
+  pages (Denver, Phoenix, Calgary, Brisbane, Adelaide, Cairo) had no link from any other page,
+  so Google would have found them through the sitemap alone.

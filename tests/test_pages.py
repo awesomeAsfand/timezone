@@ -1,12 +1,14 @@
 """Every page type: status, title, canonical, robots, one H1, the answer sentence and Q&A in
 the server's HTML, no current time baked in, and nothing unpublished reachable or linked."""
 
+import io
 import json
 import re
 from datetime import UTC, datetime
 
 import pytest
 from django.core.cache import cache
+from django.core.management import call_command
 from django.db.models import Q
 from django.test import override_settings
 
@@ -303,6 +305,18 @@ def test_home_links_every_wave_1_page_in_groups(client):
         '<a href="/london-to-new-york/"><span class="sr-only">London to </span>New York City'
         '<span class="sr-only"> time</span></a>'
     ) in html
+
+
+def test_home_links_later_waves_once_they_are_released(client):
+    html = html_of(client, "/")
+    assert 'href="/tokyo-to-sydney/"' not in html
+    call_command("release_wave", no_ping=True, stdout=io.StringIO())
+    cache.clear()
+    wave2 = Page.objects.live().filter(wave=2)
+    assert wave2.count() > 0
+    html = html_of(client, "/")
+    for page in wave2:
+        assert f'href="{page.path}"' in html, page.path
 
 
 def test_home_link_groups_start_collapsed(client):

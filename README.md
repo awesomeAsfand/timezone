@@ -210,11 +210,12 @@ otherwise it is 404 (staff see a preview), and it is left out of links, sitemaps
 docker compose run --rm web python manage.py sync_pages                 # create rows for new data (load_tables runs it)
 docker compose run --rm web python manage.py release_wave --dry-run     # list the next wave
 docker compose run --rm web python manage.py release_wave               # publish it
-docker compose run --rm web python manage.py release_wave --size 100    # a smaller wave
+docker compose run --rm web python manage.py release_wave --size 100    # a smaller wave (only without an approved list)
 ```
 
-The first release publishes wave 1 (`data/wave1.csv`). Each later one publishes the next
-`WAVE_SIZE` pages (150) by priority, passing over any page that would repeat a live page. **Release a new wave only when at least 70% of published
+A wave with an approved list publishes that list: `data/wave1.csv`, then `data/wave2.csv` (30
+pages), and so on; `--size` is refused for it. A wave without one publishes the next
+`WAVE_SIZE` pages (150) by priority. Both pass over any page that would repeat a live page. **Release a new wave only when at least 70% of published
 pages show as indexed in Search Console**, about two weeks after the last; log every wave in
 [docs/indexing-log.md](docs/indexing-log.md). With `INDEXNOW_KEY` set and a real
 `SITE_DOMAIN`, `release_wave` tells IndexNow (Bing and others) about the new pages; generate a
