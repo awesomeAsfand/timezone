@@ -1,8 +1,9 @@
 """Which pages exist (sync_pages) and when Google may see them (release_wave).
 
-Wave 1 is the approved list in data/wave1.csv. Later waves take the next pages by priority:
-sync_pages orders city pages, city pairs and zone pairs into one queue, mixing them as wave 1
-does (7 pairs, 4 cities, 3 zone pairs at a time), each list in its own rank order.
+A wave with an approved list in data/ (wave1.csv, wave2.csv, ...) publishes that list. A wave
+without one takes the next pages by priority: sync_pages orders city pages, city pairs and
+zone pairs into one queue, mixing them as wave 1 does (7 pairs, 4 cities, 3 zone pairs at a
+time), each list in its own rank order.
 
 Pair pages that repeat another page are held (plan_holds, hold_pages) and never published:
 the reverse direction of a pair (its facts from the other side), and a same-zone twin (every
@@ -32,13 +33,16 @@ from .cache import bump_pages_version
 from .models import Page
 from .registry import STATIC_PAGES
 
-WAVE1_FILE = "wave1.csv"
 MIX = [(Page.CITY_PAIR, 7), (Page.CITY, 4), (Page.ZONE_PAIR, 3)]
 
 
-def read_wave1(path: Path | None = None) -> list[dict]:
-    path = path or Path(settings.DATA_DIR) / WAVE1_FILE
-    with path.open(encoding="utf-8") as fh:
+def wave_file(wave: int) -> Path:
+    """Where a wave's approved list is, if it has one."""
+    return Path(settings.DATA_DIR) / f"wave{wave}.csv"
+
+
+def read_wave(wave: int) -> list[dict]:
+    with wave_file(wave).open(encoding="utf-8") as fh:
         return list(csv.DictReader(line for line in fh if not line.startswith("#")))
 
 
@@ -51,7 +55,7 @@ class SyncResult:
 
 def _candidates() -> dict[str, list[dict]]:
     static = {key: path for key, (path, _title) in STATIC_PAGES.items()}
-    for row in read_wave1():
+    for row in read_wave(1):
         if row["type"] == Page.STATIC:
             static.setdefault(row["key"], row["url"])
     tops = list(
@@ -244,27 +248,44 @@ def apply_holds(holds: list[Hold]) -> None:
 class ReleaseResult:
     wave: int
     pages: list[Page]
-    missing: list[str] = field(default_factory=list)  # wave-1 rows with no page here
+    missing: list[str] = field(default_factory=list)  # listed rows with no page here
     skipped: list[Hold] = field(default_factory=list)  # passed over: they repeat another page
 
 
-def plan_wave(size: int | None = None) -> ReleaseResult:
-    """The next wave, without publishing it. Held pages are never picked; nor is a page that
-    would repeat a live page or an earlier page of the same wave (plan_holds)."""
-    last = Page.objects.aggregate(m=Max("wave"))["m"] or 0
-    wave = last + 1
-    if wave == 1:
-        wanted = [(row["type"], row["key"]) for row in read_wave1()]
-        found = {(p.kind, p.key): p for p in Page.objects.filter(key__in=[k for _, k in wanted])}
-        return ReleaseResult(
-            wave,
-            [
-                found[w]
-                for w in wanted
-                if w in found and not found[w].published and not found[w].held
-            ],
-            [f"{kind} {key}" for kind, key in wanted if (kind, key) not in found],
+def next_wave() -> int:
+    return (Page.objects.aggregate(m=Max("wave"))["m"] or 0) + 1
+
+
+def _listed_wave(wave: int) -> ReleaseResult:
+    """The approved list, in its order. From wave 2 on, a listed pair page that would repeat a
+    live page or another listed page is passed over (wave 1 was published whole, then held)."""
+    wanted = [(row["type"], row["key"]) for row in read_wave(wave)]
+    found = {
+        (p.kind, p.key): p
+        for p in Page.objects.filter(key__in=[k for _, k in wanted]).select_related(
+            "city", "city_b", "zone_pair"
         )
+    }
+    pages = [
+        found[w] for w in wanted if w in found and not found[w].published and not found[w].held
+    ]
+    holds = [] if wave == 1 else plan_holds(pages, _pair_pages(Page.objects.live()))
+    passed_over = {h.page.pk for h in holds}
+    return ReleaseResult(
+        wave,
+        [p for p in pages if p.pk not in passed_over],
+        [f"{kind} {key}" for kind, key in wanted if (kind, key) not in found],
+        holds,
+    )
+
+
+def plan_wave(size: int | None = None) -> ReleaseResult:
+    """The next wave, without publishing it: its approved list if it has one (size is then
+    ignored), otherwise the next pages by priority. Held pages are never picked; nor is a page
+    that would repeat a live page or an earlier page of the same wave (plan_holds)."""
+    wave = next_wave()
+    if wave_file(wave).exists():
+        return _listed_wave(wave)
     size = size or settings.WAVE_SIZE
     queue = list(
         Page.objects.filter(published=False, held=False)

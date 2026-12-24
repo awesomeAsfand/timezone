@@ -4,7 +4,7 @@ import io
 from unittest import mock
 
 import pytest
-from django.core.management import call_command
+from django.core.management import CommandError, call_command
 from django.test import override_settings
 
 from pages.models import Page
@@ -13,11 +13,18 @@ from pages.publishing import (
     plan_holds,
     plan_wave,
     published_holds,
-    read_wave1,
+    read_wave,
     sync_pages,
 )
 
 pytestmark = pytest.mark.django_db
+
+
+@pytest.fixture
+def no_list(monkeypatch, tmp_path):
+    """The next wave has no approved list, so it goes by priority."""
+    for module in ("pages.publishing", "pages.management.commands.release_wave"):
+        monkeypatch.setattr(f"{module}.wave_file", lambda wave: tmp_path / f"wave{wave}.csv")
 
 
 def test_sync_pages_is_idempotent_and_never_unpublishes():
@@ -33,7 +40,7 @@ def test_sync_pages_is_idempotent_and_never_unpublishes():
 
 def test_wave_1_is_the_approved_list():
     released = set(Page.objects.filter(wave=1).values_list("kind", "key"))
-    wanted = {(row["type"], row["key"]) for row in read_wave1()}
+    wanted = {(row["type"], row["key"]) for row in read_wave(1)}
     held = set(Page.objects.filter(held=True).values_list("kind", "key"))
     published = set(Page.objects.filter(published=True).values_list("kind", "key"))
     assert released <= wanted
@@ -196,7 +203,7 @@ def test_zones_with_other_names_can_keep_the_same_time():
     assert not clocks.keeps_same_time("Asia/Karachi", "Asia/Kolkata")
 
 
-def test_the_next_wave_never_repeats_a_live_page():
+def test_the_next_wave_never_repeats_a_live_page(no_list):
     plan = plan_wave(2000)
     paths = {p.path for p in plan.pages}
     assert not any(p.held for p in plan.pages)
@@ -235,7 +242,7 @@ def test_every_page_type_has_a_page_per_candidate():
     assert kinds == {Page.STATIC, Page.CITY, Page.CITY_PAIR, Page.ZONE_PAIR}
 
 
-def test_next_wave_takes_the_next_pages_by_priority_and_pings_indexnow():
+def test_next_wave_takes_the_next_pages_by_priority_and_pings_indexnow(no_list):
     # Passing over pages that repeat a live page or an earlier one (a pair's second direction).
     queue = list(
         Page.objects.filter(published=False, held=False)
@@ -262,14 +269,59 @@ def test_next_wave_takes_the_next_pages_by_priority_and_pings_indexnow():
     assert "Wave 2: published 5 pages" in out.getvalue()
 
 
-def test_release_wave_without_a_key_does_not_ping():
+def test_wave_2_list_is_well_formed():
+    rows = read_wave(2)
+    assert [r["type"] for r in rows] == ["city"] * 10 + ["city_pair"] * 14 + ["zone_pair"] * 6
+    assert len({r["key"] for r in rows}) == 30
+    for r in rows:
+        assert r["url"] == (f"/time/{r['key']}/" if r["type"] == "city" else f"/{r['key']}/")
+
+
+def test_wave_2_publishes_its_approved_list_in_order():
+    # The sample database may lack a listed page; it is reported, not replaced by another.
+    wanted = [r["url"] for r in read_wave(2)]
+    plan = plan_wave()
+    assert plan.wave == 2
+    assert plan.skipped == []
+    assert [p.path for p in plan.pages] == [
+        u for u in wanted if Page.objects.filter(path=u).exists()
+    ]
+    assert len(plan.pages) + len(plan.missing) == 30
+    call_command("release_wave", stdout=io.StringIO())
+    assert set(Page.objects.filter(wave=2, published=True).values_list("path", flat=True)) == {
+        p.path for p in plan.pages
+    }
+
+
+def test_size_is_refused_when_the_wave_has_a_list():
+    before = Page.objects.filter(published=True).count()
+    with pytest.raises(CommandError, match="wave2.csv"):
+        call_command("release_wave", size=5, stdout=io.StringIO())
+    assert Page.objects.filter(published=True).count() == before
+
+
+def test_a_listed_page_that_repeats_a_live_page_is_passed_over(monkeypatch, tmp_path):
+    listed = tmp_path / "wave2.csv"
+    listed.write_text(
+        "type,key,url,reason,volume\n"
+        "city_pair,new-york-to-singapore,/new-york-to-singapore/,,\n"  # twin of a live page
+        "city_pair,tokyo-to-sydney,/tokyo-to-sydney/,,\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setattr("pages.publishing.wave_file", lambda wave: listed)
+    plan = plan_wave()
+    assert [p.path for p in plan.pages] == ["/tokyo-to-sydney/"]
+    assert [h.page.path for h in plan.skipped] == ["/new-york-to-singapore/"]
+
+
+def test_release_wave_without_a_key_does_not_ping(no_list):
     with mock.patch("pages.management.commands.release_wave.indexnow_ping") as ping:
         call_command("release_wave", size=2, stdout=io.StringIO())
     ping.assert_not_called()
 
 
 @pytest.mark.parametrize("domain", ["example.com", "www.example.com"])
-def test_release_wave_on_the_placeholder_domain_does_not_ping(domain):
+def test_release_wave_on_the_placeholder_domain_does_not_ping(domain, no_list):
     with (
         override_settings(INDEXNOW_KEY="abc123", SITE_DOMAIN=domain),
         mock.patch("pages.management.commands.release_wave.indexnow_ping") as ping,
@@ -278,7 +330,7 @@ def test_release_wave_on_the_placeholder_domain_does_not_ping(domain):
     ping.assert_not_called()
 
 
-def test_dry_run_publishes_nothing():
+def test_dry_run_publishes_nothing(no_list):
     before = Page.objects.filter(published=True).count()
     call_command("release_wave", size=3, dry_run=True, stdout=io.StringIO())
     assert Page.objects.filter(published=True).count() == before

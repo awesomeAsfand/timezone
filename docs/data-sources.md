@@ -136,3 +136,10 @@ propose them. Until then slot links can use slugs.
 city page in wave 1, so internal links stay inside published pages. Ranked by corridors;
 the `volume` column is empty because the draft list with Keyword Planner volumes was not in
 the project folder. Send it and I will re-rank.
+
+## 7. Wave 2: `data/wave2.csv` (approved 24 December 2026)
+
+30 pages: 10 city pages, 14 city pairs and 6 zone pairs, chosen by search volume (Google
+Keyword Planner, worldwide, December 2025 to November 2026) from the pages that share under
+90% of their text with every live page of their type and with each other. The `volume` column
+is Keyword Planner's range for the page's most-searched keyword.
