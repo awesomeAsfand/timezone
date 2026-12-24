@@ -322,10 +322,10 @@ def _group(pages, key):
     return list(groups.items())
 
 
-def home_groups(wave1):
-    """The home page's links to every wave-1 page, grouped so they can be scanned: cities by
+def home_groups(pages):
+    """The home page's links to every live page, grouped so they can be scanned: cities by
     continent, city pairs by their first city, zone pairs by their first abbreviation."""
-    cities = [p for p in wave1 if p.kind == Page.CITY]
+    cities = [p for p in pages if p.kind == Page.CITY]
     by_continent = []
     for codes, label in CONTINENTS:
         found = [p for p in cities if p.city.country.continent in codes]
@@ -337,12 +337,12 @@ def home_groups(wave1):
         by_continent.append(("Other", rest))
     return {
         "city_count": len(cities),
-        "zone_count": sum(p.kind == Page.ZONE_PAIR for p in wave1),
-        "pair_count": sum(p.kind == Page.CITY_PAIR for p in wave1),
+        "zone_count": sum(p.kind == Page.ZONE_PAIR for p in pages),
+        "pair_count": sum(p.kind == Page.CITY_PAIR for p in pages),
         "city_groups": by_continent,
-        "pair_groups": _group([p for p in wave1 if p.kind == Page.CITY_PAIR], lambda p: p.city),
+        "pair_groups": _group([p for p in pages if p.kind == Page.CITY_PAIR], lambda p: p.city),
         "zone_groups": _group(
-            [p for p in wave1 if p.kind == Page.ZONE_PAIR], lambda p: p.zone_pair.from_slug
+            [p for p in pages if p.kind == Page.ZONE_PAIR], lambda p: p.zone_pair.from_slug
         ),
     }
 
@@ -351,9 +351,8 @@ def home(request):
     page, preview = _static_find(request, "home")
 
     def build():
-        wave1 = list(
+        pages = list(
             Page.objects.live()
-            .filter(wave=1)
             .exclude(kind=Page.STATIC)
             .select_related("city__country", "city_b", "zone_pair")
             .order_by("priority")
@@ -369,7 +368,7 @@ def home(request):
         )
         context = {
             "seo": seo,
-            **home_groups(wave1),
+            **home_groups(pages),
             **planner_context(),
         }
         return "pages/home.html", context, None

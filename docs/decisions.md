@@ -766,3 +766,6 @@ app, not the full site shrunk down. Wider screens are unchanged. Agreed with Asf
 - **Left out on purpose:** ET, PT and CT pairs (the EST/EDT pages and their like cover them),
   GMT to UTC (always the same time), and EDT, BST and CEST to IST, which are searched mostly
   while daylight saving time is on: consider them for March 2027.
+- **The home page links to every live page, not only wave 1** (Asfand). Six of the ten new city
+  pages (Denver, Phoenix, Calgary, Brisbane, Adelaide, Cairo) had no link from any other page,
+  so Google would have found them through the sitemap alone.
